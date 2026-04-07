@@ -1,0 +1,1562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PromptForge — Engineer Perfect AI Prompts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #020c02;
+    --surface: #050f05;
+    --surface2: #0a160a;
+    --border: rgba(0,255,65,0.12);
+    --border-hover: rgba(0,255,65,0.35);
+    --text: #c8ffd4;
+    --text-muted: #4a7a52;
+    --text-dim: #1a3a1f;
+    --accent: #00ff41;
+    --accent-dim: rgba(0,255,65,0.08);
+    --accent-hover: #00e639;
+    --neon-glow: 0 0 8px rgba(0,255,65,0.6), 0 0 24px rgba(0,255,65,0.2);
+    --neon-glow-strong: 0 0 4px #00ff41, 0 0 16px rgba(0,255,65,0.7), 0 0 40px rgba(0,255,65,0.3);
+    --neon-border-glow: 0 0 0 1px rgba(0,255,65,0.4), 0 0 12px rgba(0,255,65,0.15);
+    --claude: #ff6b35;
+    --claude-dim: rgba(255,107,53,0.1);
+    --chatgpt: #00d4aa;
+    --chatgpt-dim: rgba(0,212,170,0.1);
+    --gemini: #7c9ef8;
+    --gemini-dim: rgba(124,158,248,0.1);
+    --radius: 4px;
+    --radius-sm: 2px;
+    --font-head: 'Syne', sans-serif;
+    --font-body: 'DM Mono', monospace;
+    --font-serif: 'Instrument Serif', serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Cyberpunk grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,255,65,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,255,65,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  @keyframes glitch {
+    0%, 90%, 100% { transform: translate(0); clip-path: none; }
+    92% { transform: translate(-2px, 1px); clip-path: inset(30% 0 40% 0); color: #00ff41; }
+    94% { transform: translate(2px, -1px); clip-path: inset(60% 0 10% 0); color: #ff6b35; }
+    96% { transform: translate(0); clip-path: none; }
+  }
+
+  @keyframes flicker {
+    0%, 97%, 100% { opacity: 1; }
+    98% { opacity: 0.6; }
+    99% { opacity: 1; }
+  }
+
+  @keyframes neon-pulse {
+    0%, 100% { text-shadow: 0 0 4px #00ff41, 0 0 12px rgba(0,255,65,0.5); }
+    50% { text-shadow: 0 0 8px #00ff41, 0 0 24px rgba(0,255,65,0.8), 0 0 48px rgba(0,255,65,0.3); }
+  }
+
+  @keyframes border-pulse {
+    0%, 100% { box-shadow: var(--neon-border-glow); }
+    50% { box-shadow: 0 0 0 1px rgba(0,255,65,0.6), 0 0 20px rgba(0,255,65,0.25); }
+  }
+
+  .wrap {
+    position: relative;
+    z-index: 1;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 0 24px 80px;
+  }
+
+  /* ── HEADER ── */
+  header {
+    padding: 40px 0 48px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .logo-mark {
+    width: 32px;
+    height: 32px;
+    background: transparent;
+    border: 1px solid var(--accent);
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--neon-glow);
+    animation: border-pulse 3s ease-in-out infinite;
+  }
+
+  .logo-mark svg { width: 18px; height: 18px; filter: drop-shadow(0 0 4px #00ff41); }
+
+  .logo-mark svg path { stroke: var(--accent); }
+
+  .logo-text {
+    font-family: var(--font-head);
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    animation: glitch 6s infinite, flicker 4s infinite;
+    text-shadow: 0 0 6px rgba(0,255,65,0.6);
+  }
+
+  .logo-tag {
+    font-size: 10px;
+    color: var(--text-muted);
+    font-family: var(--font-body);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+
+  /* ── HERO ── */
+  .hero {
+    padding-bottom: 56px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 48px;
+    position: relative;
+  }
+
+  .hero::after {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    left: 0;
+    width: 120px;
+    height: 1px;
+    background: var(--accent);
+    box-shadow: var(--neon-glow);
+  }
+
+  .hero-eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-family: var(--font-body);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-shadow: 0 0 8px rgba(0,255,65,0.5);
+  }
+
+  .hero-eyebrow::before {
+    content: '';
+    display: inline-block;
+    width: 20px;
+    height: 1px;
+    background: var(--accent);
+    box-shadow: var(--neon-glow);
+  }
+
+  .hero h1 {
+    font-family: var(--font-head);
+    font-size: clamp(24px, 3.2vw, 38px);
+    font-weight: 800;
+    line-height: 1.12;
+    letter-spacing: -0.01em;
+    color: var(--text);
+    margin-bottom: 20px;
+    text-shadow: 0 0 2px rgba(200,255,212,0.3);
+    white-space: nowrap;
+  }
+
+  .hero h1 em {
+    font-style: normal;
+    color: var(--accent);
+    font-family: var(--font-serif);
+    font-weight: 400;
+    animation: neon-pulse 2.5s ease-in-out infinite;
+  }
+
+  .hero-sub {
+    font-size: 14px;
+    color: var(--text-muted);
+    max-width: 520px;
+    line-height: 1.7;
+    font-family: var(--font-body);
+  }
+
+  /* ── TOOL CHIPS ── */
+  .tool-chips {
+    display: flex;
+    gap: 8px;
+    margin-top: 28px;
+    flex-wrap: wrap;
+  }
+
+  .chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 2px;
+    font-size: 11px;
+    font-family: var(--font-body);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-muted);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .chip-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+  }
+
+  .chip.claude { border-color: rgba(255,107,53,0.4); color: var(--claude); background: var(--claude-dim); box-shadow: 0 0 8px rgba(255,107,53,0.15); }
+  .chip.chatgpt { border-color: rgba(0,212,170,0.4); color: var(--chatgpt); background: var(--chatgpt-dim); box-shadow: 0 0 8px rgba(0,212,170,0.15); }
+  .chip.gemini { border-color: rgba(124,158,248,0.4); color: var(--gemini); background: var(--gemini-dim); box-shadow: 0 0 8px rgba(124,158,248,0.15); }
+
+  /* ── STEP LABELS ── */
+  .step-label {
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    font-family: var(--font-body);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .step-label span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 0;
+    border: 1px solid rgba(0,255,65,0.3);
+    font-size: 10px;
+    color: var(--accent);
+    text-shadow: 0 0 6px rgba(0,255,65,0.5);
+  }
+
+  /* ── INPUT SECTION ── */
+  .input-section { margin-bottom: 32px; }
+
+  .input-label {
+    font-family: var(--font-head);
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--text);
+    margin-bottom: 12px;
+    text-transform: uppercase;
+  }
+
+  .textarea-wrap {
+    position: relative;
+    border-radius: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    transition: all 0.2s;
+    clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  }
+
+  .textarea-wrap:focus-within {
+    border-color: rgba(0,255,65,0.5);
+    box-shadow: var(--neon-border-glow);
+  }
+
+  textarea {
+    width: 100%;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 14px;
+    line-height: 1.7;
+    padding: 20px 20px 68px;
+    resize: none;
+    min-height: 160px;
+    caret-color: var(--accent);
+  }
+
+  textarea::placeholder { color: var(--text-dim); }
+
+  .textarea-footer {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 1px solid var(--border);
+    background: rgba(0,8,0,0.4);
+  }
+
+  .char-count { font-size: 11px; color: var(--text-muted); letter-spacing: 0.06em; }
+
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 20px;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 0;
+    font-family: var(--font-body);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    box-shadow: var(--neon-glow);
+    clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+  }
+
+  .btn-primary:hover {
+    background: #fff;
+    box-shadow: var(--neon-glow-strong);
+    transform: translateY(-1px);
+  }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-primary:disabled { opacity: 0.3; cursor: not-allowed; transform: none; box-shadow: none; }
+
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    background: transparent;
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+    border-radius: 0;
+    font-family: var(--font-body);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .btn-secondary:hover { border-color: var(--border-hover); color: var(--accent); box-shadow: var(--neon-border-glow); }
+
+  /* ── QUESTIONS SECTION ── */
+  .questions-section {
+    margin-bottom: 32px;
+    display: none;
+    animation: fadeSlideIn 0.3s ease;
+  }
+
+  @keyframes fadeSlideIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .questions-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+
+  .questions-title {
+    font-family: var(--font-head);
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+
+  .ai-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+    color: var(--accent);
+    font-family: var(--font-body);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    text-shadow: 0 0 8px rgba(0,255,65,0.5);
+  }
+
+  .ai-badge::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; box-shadow: 0 0 6px var(--accent); }
+    50% { opacity: 0.4; box-shadow: 0 0 16px var(--accent); }
+  }
+
+  .question-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0;
+    padding: 20px;
+    margin-bottom: 10px;
+    transition: all 0.2s;
+    position: relative;
+    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  }
+
+  .question-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 3px;
+    height: 100%;
+    background: var(--border);
+    transition: all 0.2s;
+  }
+
+  .question-card:focus-within {
+    border-color: rgba(0,255,65,0.3);
+    box-shadow: var(--neon-border-glow);
+  }
+
+  .question-card:focus-within::before {
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+  }
+
+  .q-label {
+    font-size: 10px;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+    font-family: var(--font-body);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .q-text {
+    font-family: var(--font-head);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--text);
+    margin-bottom: 14px;
+  }
+
+  .chip-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+
+  .toggle-chip {
+    padding: 5px 12px;
+    border-radius: 0;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--font-body);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.15s;
+    outline: none;
+  }
+
+  .toggle-chip:hover { border-color: rgba(0,255,65,0.4); color: var(--accent); }
+  .toggle-chip.active {
+    background: rgba(0,255,65,0.1);
+    border-color: rgba(0,255,65,0.5);
+    color: var(--accent);
+    box-shadow: 0 0 8px rgba(0,255,65,0.15), inset 0 0 8px rgba(0,255,65,0.05);
+    text-shadow: 0 0 6px rgba(0,255,65,0.5);
+  }
+
+  .q-input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 0;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 13px;
+    outline: none;
+    transition: all 0.2s;
+    caret-color: var(--accent);
+  }
+
+  .q-input:focus { border-color: rgba(0,255,65,0.4); box-shadow: var(--neon-border-glow); }
+  .q-input::placeholder { color: var(--text-dim); }
+
+  .questions-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+    align-items: center;
+  }
+
+  /* ── LOADING ── */
+  .loading-section {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 64px 0;
+    animation: fadeSlideIn 0.3s ease;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @keyframes neon-spin {
+    from { transform: rotate(0deg); box-shadow: 0 0 12px var(--accent), inset 0 0 12px rgba(0,255,65,0.1); }
+    to { transform: rotate(360deg); box-shadow: 0 0 20px var(--accent), inset 0 0 20px rgba(0,255,65,0.15); }
+  }
+
+  .loading-orb {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: 1px solid rgba(0,255,65,0.2);
+    border-top-color: var(--accent);
+    border-right-color: rgba(0,255,65,0.5);
+    margin: 0 auto 20px;
+    animation: neon-spin 1s linear infinite;
+  }
+
+  .loading-text {
+    font-family: var(--font-head);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 6px;
+    text-shadow: 0 0 8px rgba(0,255,65,0.5);
+    animation: flicker 3s infinite;
+  }
+
+  .loading-sub { font-size: 11px; color: var(--text-muted); letter-spacing: 0.06em; }
+
+  /* ── OUTPUT SECTION ── */
+  .output-section {
+    display: none;
+    animation: fadeSlideIn 0.35s ease;
+  }
+
+  .output-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+  }
+
+  .output-title {
+    font-family: var(--font-head);
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+
+  /* Tab bar */
+  .tab-bar {
+    display: flex;
+    gap: 2px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0;
+    padding: 3px;
+    margin-bottom: 16px;
+  }
+
+  .tab-btn {
+    flex: 1;
+    padding: 9px 14px;
+    border: 1px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--font-body);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+  }
+
+  .tab-btn .tab-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    transition: all 0.15s;
+  }
+
+  .tab-btn:hover { color: var(--text); }
+
+  .tab-btn.active.claude-tab { background: var(--claude-dim); color: var(--claude); border-color: rgba(255,107,53,0.3); box-shadow: 0 0 10px rgba(255,107,53,0.15); }
+  .tab-btn.active.chatgpt-tab { background: var(--chatgpt-dim); color: var(--chatgpt); border-color: rgba(0,212,170,0.3); box-shadow: 0 0 10px rgba(0,212,170,0.15); }
+  .tab-btn.active.gemini-tab { background: var(--gemini-dim); color: var(--gemini); border-color: rgba(124,158,248,0.3); box-shadow: 0 0 10px rgba(124,158,248,0.15); }
+
+  .tab-btn.active.claude-tab .tab-dot { background: var(--claude); box-shadow: 0 0 6px var(--claude); }
+  .tab-btn.active.chatgpt-tab .tab-dot { background: var(--chatgpt); box-shadow: 0 0 6px var(--chatgpt); }
+  .tab-btn.active.gemini-tab .tab-dot { background: var(--gemini); box-shadow: 0 0 6px var(--gemini); }
+
+  /* Prompt output card */
+  .prompt-card {
+    display: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0;
+    overflow: hidden;
+    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  }
+
+  .prompt-card.active { display: block; }
+
+  .prompt-card-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .model-info { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+
+  .model-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+
+  .model-name {
+    font-family: var(--font-head);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .model-algo {
+    font-size: 10px;
+    color: var(--text-muted);
+    font-family: var(--font-body);
+    letter-spacing: 0.06em;
+  }
+
+  .copy-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 0;
+    color: var(--text-muted);
+    font-family: var(--font-body);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .copy-btn:hover { border-color: rgba(0,255,65,0.4); color: var(--accent); box-shadow: var(--neon-border-glow); }
+  .copy-btn.copied { color: var(--accent); border-color: rgba(0,255,65,0.5); box-shadow: var(--neon-glow); text-shadow: 0 0 6px rgba(0,255,65,0.6); }
+
+  .prompt-body {
+    padding: 24px;
+    font-family: var(--font-body);
+    font-size: 13px;
+    line-height: 1.85;
+    color: #a0d4ac;
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: break-word;
+    min-height: 200px;
+    max-height: 480px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(0,255,65,0.3) transparent;
+  }
+
+  .prompt-body::-webkit-scrollbar { width: 3px; }
+  .prompt-body::-webkit-scrollbar-track { background: transparent; }
+  .prompt-body::-webkit-scrollbar-thumb { background: rgba(0,255,65,0.3); }
+
+  .prompt-card-footer {
+    padding: 12px 20px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .prompt-card-footer:empty { display: none; }
+
+  .insight-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 0;
+    font-size: 10px;
+    font-family: var(--font-body);
+    background: var(--surface2);
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+    white-space: nowrap;
+    letter-spacing: 0.05em;
+  }
+
+  /* ── REFINE ── */
+  .refine-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 20px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .refine-input {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0;
+    padding: 10px 16px;
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 13px;
+    outline: none;
+    transition: all 0.2s;
+    caret-color: var(--accent);
+  }
+
+  .refine-input:focus { border-color: rgba(0,255,65,0.4); box-shadow: var(--neon-border-glow); }
+  .refine-input::placeholder { color: var(--text-dim); }
+
+  /* ── START OVER ── */
+  .start-over-row {
+    display: flex;
+    justify-content: center;
+    margin-top: 32px;
+  }
+
+  /* ── DIVIDER ── */
+  .section-divider {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: 40px 0;
+    color: var(--text-muted);
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+
+  .section-divider::before,
+  .section-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(0,255,65,0.3), transparent);
+  }
+
+  /* ── ERROR ── */
+  .error-box {
+    background: rgba(255,50,50,0.06);
+    border: 1px solid rgba(255,50,50,0.25);
+    border-radius: 0;
+    padding: 14px 18px;
+    font-size: 12px;
+    color: #ff6060;
+    display: none;
+    margin-bottom: 16px;
+    font-family: var(--font-body);
+    letter-spacing: 0.04em;
+  }
+
+  /* Footer */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 24px 0 0;
+    margin-top: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--text-dim);
+    font-family: var(--font-body);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* Responsive */
+  @media (max-width: 600px) {
+    .hero h1 { font-size: 28px; }
+    .tab-btn { font-size: 10px; padding: 8px 4px; gap: 4px; }
+    .tab-btn .tab-dot { width: 5px; height: 5px; }
+    .textarea-footer { flex-wrap: wrap; gap: 8px; padding: 10px 14px; }
+    .textarea-footer .btn-primary { width: 100%; justify-content: center; }
+    .prompt-card-header { padding: 12px 16px; }
+    .prompt-body { padding: 16px; font-size: 12px; max-height: 360px; }
+    .refine-row { flex-direction: column; }
+    .refine-input { width: 100%; }
+    .refine-row .btn-primary { width: 100%; justify-content: center; }
+    .questions-actions { flex-wrap: wrap; }
+    .questions-actions .btn-primary { width: 100%; justify-content: center; }
+    .questions-actions .btn-secondary { width: 100%; justify-content: center; }
+    .model-algo { display: none; }
+  }
+
+  @media (max-width: 420px) {
+    .wrap { padding: 0 16px 60px; }
+    header { padding: 28px 0 36px; }
+    .hero { padding-bottom: 40px; margin-bottom: 32px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="logo">
+      <div class="logo-mark">
+        <svg viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M3 14L9 4L15 14" stroke="#00ff41" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M5.5 10.5H12.5" stroke="#00ff41" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div>
+        <div class="logo-text">PromptForge</div>
+        <div class="logo-tag">AI Prompt Engineer</div>
+      </div>
+    </div>
+  </header>
+
+  <div class="hero">
+    <div class="hero-eyebrow">Stop vague prompting</div>
+    <h1>Turn any idea into a <em>master prompt</em></h1>
+    <p class="hero-sub">Describe what you need in plain language. PromptForge asks the right questions, then generates perfectly engineered prompts — tailored for each AI tool's unique algorithm.</p>
+    <div class="tool-chips">
+      <div class="chip claude"><div class="chip-dot" style="background:var(--claude)"></div> Claude</div>
+      <div class="chip chatgpt"><div class="chip-dot" style="background:var(--chatgpt)"></div> ChatGPT</div>
+      <div class="chip gemini"><div class="chip-dot" style="background:var(--gemini)"></div> Gemini</div>
+    </div>
+  </div>
+
+  <!-- STEP 1: INPUT -->
+  <div class="input-section" id="inputSection">
+    <div class="step-label"><span>1</span> Describe your idea or task</div>
+    <div class="input-label">What do you need to build or create?</div>
+    <div class="textarea-wrap">
+      <textarea
+        id="userInput"
+        placeholder="e.g. I want to build a recipe app that suggests meals based on what's in my fridge... or write a blog post about sustainable fashion... or analyze customer feedback data..."
+        maxlength="2000"
+        oninput="updateCharCount()"
+      ></textarea>
+      <div class="textarea-footer">
+        <span class="char-count" id="charCount">0 / 2000</span>
+        <button class="btn-primary" onclick="startClarification()" id="analyzeBtn">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1L8.5 5H13L9.5 7.5L11 12L7 9.5L3 12L4.5 7.5L1 5H5.5L7 1Z" fill="currentColor"/></svg>
+          Analyze & Generate Questions
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOADING (questions) -->
+  <div class="loading-section" id="loadingQuestions">
+    <div class="loading-orb"></div>
+    <div class="loading-text">Analyzing your idea...</div>
+    <div class="loading-sub">Generating smart clarifying questions</div>
+  </div>
+
+  <!-- STEP 2: QUESTIONS -->
+  <div class="questions-section" id="questionsSection">
+    <div class="questions-header">
+      <div>
+        <div class="step-label"><span>2</span> Clarify your intent</div>
+        <div class="questions-title">A few quick questions</div>
+      </div>
+      <div class="ai-badge">AI-generated</div>
+    </div>
+    <div id="questionsContainer"></div>
+    <div class="error-box" id="qError"></div>
+    <div class="questions-actions">
+      <button class="btn-primary" onclick="generatePrompts()" id="generateBtn">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 7H12M8 3L12 7L8 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Generate Master Prompts
+      </button>
+      <button class="btn-secondary" onclick="skipQuestions()">Skip questions →</button>
+    </div>
+  </div>
+
+  <!-- LOADING (prompts) -->
+  <div class="loading-section" id="loadingPrompts">
+    <div class="loading-orb"></div>
+    <div class="loading-text">Forging your prompts...</div>
+    <div class="loading-sub">Applying model-specific algorithms for Claude, ChatGPT & Gemini</div>
+    <div id="activeProvider" style="margin-top:10px;font-size:11px;letter-spacing:0.08em;font-family:var(--font-body);transition:all 0.3s;"></div>
+  </div>
+
+  <!-- STEP 3: OUTPUT -->
+  <div class="output-section" id="outputSection">
+    <div class="step-label"><span>3</span> Your master prompts</div>
+    <div class="output-header">
+      <div class="output-title">Copy & paste into any AI tool</div>
+    </div>
+
+    <div class="error-box" id="outputError"></div>
+
+    <div class="tab-bar">
+      <button class="tab-btn claude-tab active" onclick="switchTab('claude')" id="tab-claude">
+        <div class="tab-dot" style="background:var(--claude)"></div> Claude
+      </button>
+      <button class="tab-btn chatgpt-tab" onclick="switchTab('chatgpt')" id="tab-chatgpt">
+        <div class="tab-dot" style="background:var(--chatgpt)"></div> ChatGPT
+      </button>
+      <button class="tab-btn gemini-tab" onclick="switchTab('gemini')" id="tab-gemini">
+        <div class="tab-dot" style="background:var(--gemini)"></div> Gemini
+      </button>
+    </div>
+
+    <!-- Claude prompt -->
+    <div class="prompt-card active" id="card-claude">
+      <div class="prompt-card-header">
+        <div class="model-info">
+          <div class="model-dot" style="background:var(--claude)"></div>
+          <div>
+            <div class="model-name" style="color:var(--claude)">Claude</div>
+            <div class="model-algo">XML tags · rich context · reasoning chain</div>
+          </div>
+        </div>
+        <button class="copy-btn" onclick="copyPrompt('claude')" id="copy-claude">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><rect x="4" y="4" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.2"/><path d="M8 4V2a1 1 0 00-1-1H2a1 1 0 00-1 1v5a1 1 0 001 1h2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+          Copy
+        </button>
+      </div>
+      <div class="prompt-body" id="prompt-claude">—</div>
+      <div class="prompt-card-footer" id="footer-claude"></div>
+    </div>
+
+    <!-- ChatGPT prompt -->
+    <div class="prompt-card" id="card-chatgpt">
+      <div class="prompt-card-header">
+        <div class="model-info">
+          <div class="model-dot" style="background:var(--chatgpt)"></div>
+          <div>
+            <div class="model-name" style="color:var(--chatgpt)">ChatGPT</div>
+            <div class="model-algo">Role-first · step structure · output schema</div>
+          </div>
+        </div>
+        <button class="copy-btn" onclick="copyPrompt('chatgpt')" id="copy-chatgpt">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><rect x="4" y="4" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.2"/><path d="M8 4V2a1 1 0 00-1-1H2a1 1 0 00-1 1v5a1 1 0 001 1h2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+          Copy
+        </button>
+      </div>
+      <div class="prompt-body" id="prompt-chatgpt">—</div>
+      <div class="prompt-card-footer" id="footer-chatgpt"></div>
+    </div>
+
+    <!-- Gemini prompt -->
+    <div class="prompt-card" id="card-gemini">
+      <div class="prompt-card-header">
+        <div class="model-info">
+          <div class="model-dot" style="background:var(--gemini)"></div>
+          <div>
+            <div class="model-name" style="color:var(--gemini)">Gemini</div>
+            <div class="model-algo">Scope-first · outline structure · source-aware</div>
+          </div>
+        </div>
+        <button class="copy-btn" onclick="copyPrompt('gemini')" id="copy-gemini">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><rect x="4" y="4" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.2"/><path d="M8 4V2a1 1 0 00-1-1H2a1 1 0 00-1 1v5a1 1 0 001 1h2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+          Copy
+        </button>
+      </div>
+      <div class="prompt-body" id="prompt-gemini">—</div>
+      <div class="prompt-card-footer" id="footer-gemini"></div>
+    </div>
+
+    <!-- Refine row -->
+    <div class="section-divider">Refine</div>
+    <div class="refine-row">
+      <input
+        class="refine-input"
+        id="refineInput"
+        placeholder='e.g. "make it shorter", "more technical", "add code examples", "formal tone"...'
+        onkeydown="if(event.key==='Enter') refinePrompts()"
+      />
+      <button class="btn-primary" onclick="refinePrompts()" id="refineBtn">
+        Refine All
+      </button>
+    </div>
+
+    <div class="start-over-row">
+      <button class="btn-secondary" onclick="startOver()">← Start over with a new idea</button>
+    </div>
+  </div>
+
+  <footer>
+    <span>PromptForge · AI Prompt Engineer</span>
+    <span>Gemini · Groq</span>
+  </footer>
+
+</div>
+
+<script>
+// ─── Provider config ──────────────────────────────────────────
+const PROVIDERS = {
+  gemini: {
+    name: 'Gemini',
+    model: 'gemini-3-flash-preview',
+    free: true
+  },
+  groq: {
+    name: 'Groq',
+    model: 'meta-llama/llama-4-scout-17b-16e-instruct',
+    free: true
+  }
+};
+
+const PROVIDER_CALLS = {
+  get gemini() { return callGemini; },
+  get groq()   { return callGroq; }
+};
+
+const REQUEST_PROFILES = {
+  questions: { maxTokens: 700, temperature: 0.2, json: true },
+  prompts: { maxTokens: 3200, temperature: 0.35, json: true },
+  refine: { maxTokens: 2600, temperature: 0.25, json: true }
+};
+
+const REQUEST_TIMEOUT_MS = 30000;
+const MAX_REFINEMENT_PROMPT_CHARS = 3600;
+
+// ─── State ───────────────────────────────────────────────────
+let state = {
+  rawInput: '',
+  questions: [],
+  answers: {},
+  prompts: { claude: '', chatgpt: '', gemini: '' },
+  activeTab: 'claude',
+  lastProvider: null
+};
+
+async function fetchWithTimeout(url, options = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function extractJSON(str, boundary = 'object') {
+  str = String(str || '').replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+  const startToken = boundary === 'array' ? '[' : '{';
+  const endToken = boundary === 'array' ? ']' : '}';
+  const start = str.indexOf(startToken);
+  const end = str.lastIndexOf(endToken);
+  if (start === -1 || end === -1 || end <= start) throw new Error(`No JSON ${boundary} found in response`);
+  return str.slice(start, end + 1).replace(/("(?:[^"\\]|\\.)*")/g, match =>
+    match.replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t')
+  );
+}
+
+function compactForModel(text, maxChars = MAX_REFINEMENT_PROMPT_CHARS) {
+  if (!text || text.length <= maxChars) return text || '';
+  const head = text.slice(0, Math.floor(maxChars * 0.72));
+  const tail = text.slice(-Math.floor(maxChars * 0.22));
+  return `${head}\n\n[...middle omitted to stay within refinement token budget...]\n\n${tail}`;
+}
+
+function sanitizeQuestion(q, i) {
+  const type = q?.type === 'text' ? 'text' : 'chips';
+  const fallback = getFallbackQuestions()[i] || getFallbackQuestions()[0];
+  return {
+    id: String(q?.id || fallback.id || `q${i + 1}`).slice(0, 24),
+    question: String(q?.question || fallback.question).slice(0, 180),
+    type,
+    options: Array.isArray(q?.options) ? q.options.slice(0, 5).map(opt => String(opt).slice(0, 48)) : fallback.options,
+    placeholder: String(q?.placeholder || fallback.placeholder || '').slice(0, 120)
+  };
+}
+
+// ─── Provider API calls ───────────────────────────────────────
+async function callGemini(systemPrompt, userMsg, profile = REQUEST_PROFILES.prompts) {
+  return callProviderProxy('gemini', systemPrompt, userMsg, profile);
+}
+
+async function callGroq(systemPrompt, userMsg, profile = REQUEST_PROFILES.prompts) {
+  return callProviderProxy('groq', systemPrompt, userMsg, profile);
+}
+
+async function callProviderProxy(provider, systemPrompt, userMsg, profile) {
+  const res = await fetchWithTimeout('/api/ai', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ provider, systemPrompt, userMsg, profile })
+  });
+  if (res.status === 429) throw new Error('RATE_LIMIT');
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || `PROXY_${res.status}`);
+  }
+  if (!data.text) throw new Error('PROXY_EMPTY');
+  return data.text;
+}
+
+// ─── Smart fallback caller ────────────────────────────────────
+async function callAI(systemPrompt, userMsg, profile = REQUEST_PROFILES.prompts) {
+  const order = ['groq', 'gemini'];
+  let lastErr = null;
+
+  for (const id of order) {
+    const provider = PROVIDERS[id];
+    const fn = PROVIDER_CALLS[id];
+    try {
+      setProviderIndicator(provider.name, 'trying');
+      const result = await fn(systemPrompt, userMsg, profile);
+      state.lastProvider = id;
+      setProviderIndicator(provider.name, 'ok');
+      return result;
+    } catch (e) {
+      lastErr = e;
+      if (e.message === 'NO_KEY') continue;
+      if (e.message === 'RATE_LIMIT') {
+        setProviderIndicator(provider.name, 'rate_limit');
+        continue;
+      }
+      console.warn(`${provider.name} failed:`, e.message);
+      continue;
+    }
+  }
+
+  throw new Error(`All providers failed or no keys configured. Last error: ${lastErr?.message || 'none'}`);
+}
+
+function setProviderIndicator(name, status) {
+  const el = document.getElementById('activeProvider');
+  if (!el) return;
+  const colors = { trying: '#f97316', ok: 'var(--accent)', rate_limit: '#ef4444' };
+  const labels = { trying: `⟳ ${name}`, ok: `✓ ${name}`, rate_limit: `⚡ ${name} rate limited, trying next...` };
+  el.style.color = colors[status] || 'var(--text-muted)';
+  el.textContent = labels[status] || '';
+  el.style.textShadow = status === 'ok' ? '0 0 6px rgba(0,255,65,0.5)' : 'none';
+}
+
+// ─── UI Helpers ───────────────────────────────────────────────
+const FLEX_IDS = ['loadingQuestions', 'loadingPrompts'];
+function show(id) {
+  const el = document.getElementById(id);
+  el.style.display = FLEX_IDS.includes(id) ? 'flex' : 'block';
+}
+function hide(id) { document.getElementById(id).style.display = 'none'; }
+
+function updateCharCount() {
+  const v = document.getElementById('userInput').value.length;
+  document.getElementById('charCount').textContent = v + ' / 2000';
+}
+
+function showError(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+function hideError(id) { document.getElementById(id).style.display = 'none'; }
+
+// ─── Init ─────────────────────────────────────────────────────
+async function startClarification() {
+  const input = document.getElementById('userInput').value.trim();
+  if (!input || input.length < 10) {
+    alert('Please describe your idea in a bit more detail (at least 10 characters).');
+    return;
+  }
+
+  state.rawInput = input;
+  hide('inputSection');
+  show('loadingQuestions');
+
+  const systemPrompt = `You are a senior prompt architect. Generate the minimum clarification needed to write high-performing prompts.
+
+Return ONLY a JSON array. No markdown, commentary, or code fences.
+Schema:
+[{"id":"q1","question":"Question text?","type":"chips","options":["A","B","C","D"]},{"id":"q2","question":"Question text?","type":"text","placeholder":"Short example..."}]
+
+Rules:
+- Ask exactly 4 questions.
+- Prefer high-signal dimensions: target audience, output artifact, success criteria, constraints/context.
+- Use "chips" for bounded choices with 3-5 short options.
+- Use "text" only when a free-form answer materially improves the prompt.
+- Keep each question under 140 characters.
+- Do not ask generic questions if the user's idea already answers them.`;
+
+  try {
+    const raw = await callAI(systemPrompt, `User's idea: "${input}"`, REQUEST_PROFILES.questions);
+    state.questions = JSON.parse(extractJSON(raw, 'array')).slice(0, 4).map(sanitizeQuestion);
+    hide('loadingQuestions');
+    renderQuestions();
+    show('questionsSection');
+  } catch (e) {
+    hide('loadingQuestions');
+    state.questions = getFallbackQuestions();
+    renderQuestions();
+    show('questionsSection');
+  }
+}
+
+function getFallbackQuestions() {
+  return [
+    { id: 'q1', question: 'Who is the primary audience?', type: 'chips', options: ['General public', 'Technical developers', 'Business professionals', 'Students / beginners'] },
+    { id: 'q2', question: 'What tone should the output have?', type: 'chips', options: ['Professional & formal', 'Casual & friendly', 'Technical & precise', 'Creative & engaging'] },
+    { id: 'q3', question: 'What format should the output be?', type: 'chips', options: ['Step-by-step guide', 'Bullet point list', 'Flowing prose', 'Structured report'] },
+    { id: 'q4', question: 'Any specific constraints or requirements?', type: 'text', placeholder: 'e.g. under 500 words, avoid jargon, include examples...' }
+  ];
+}
+
+function renderQuestions() {
+  const container = document.getElementById('questionsContainer');
+  container.innerHTML = '';
+  state.questions.forEach((q, i) => {
+    const card = document.createElement('div');
+    card.className = 'question-card';
+    const label = document.createElement('div');
+    label.className = 'q-label';
+    label.textContent = `Question ${i + 1} of ${state.questions.length}`;
+    const text = document.createElement('div');
+    text.className = 'q-text';
+    text.textContent = q.question;
+    card.append(label, text);
+
+    if (q.type === 'chips') {
+      const group = document.createElement('div');
+      group.className = 'chip-group';
+      (q.options || []).forEach(opt => {
+        const btn = document.createElement('button');
+        btn.className = 'toggle-chip';
+        btn.textContent = opt;
+        btn.onclick = () => {
+          btn.classList.toggle('active');
+          const selected = Array.from(group.querySelectorAll('.active')).map(b => b.textContent);
+          state.answers[q.id] = selected.join(', ');
+        };
+        group.appendChild(btn);
+      });
+      card.appendChild(group);
+    } else {
+      const inp = document.createElement('input');
+      inp.className = 'q-input';
+      inp.type = 'text';
+      inp.placeholder = q.placeholder || '';
+      inp.oninput = () => { state.answers[q.id] = inp.value; };
+      card.appendChild(inp);
+    }
+    container.appendChild(card);
+  });
+}
+
+function skipQuestions() {
+  state.answers = {};
+  generatePrompts();
+}
+
+// ─── STEP 2: Generate 3 prompts ──────────────────────────────
+async function generatePrompts() {
+  hide('questionsSection');
+  show('loadingPrompts');
+  hideError('outputError');
+
+  const answersText = Object.entries(state.answers)
+    .map(([k, v]) => {
+      const q = state.questions.find(x => x.id === k);
+      return q && v ? `${q.question} → ${v}` : null;
+    })
+    .filter(Boolean).join('\n');
+
+  const systemPrompt = `You are a principal prompt engineer updating prompts for current frontier-model behavior. Generate 3 optimized master prompts, one each for Claude, ChatGPT, and Gemini, based on the user's idea and answers.
+
+CLAUDE PROMPT RULES:
+- Use clear XML tags to separate instructions, context, examples, constraints, and output format.
+- Be direct and specific, as if briefing a capable new teammate with no hidden context.
+- Include an explicit success criteria section and a short "ask clarifying questions only if blocked" rule.
+- For reasoning, request concise private analysis and a final answer; do not ask for hidden chain-of-thought to be exposed.
+
+CHATGPT PROMPT RULES:
+- Target GPT-5.4 / ChatGPT-style behavior: clear role, objective, context, constraints, and explicit final output contract.
+- Include a recommended reasoning level: none/low for simple drafting, medium for multi-step planning, high only for complex analysis.
+- Use numbered steps and a validation checklist.
+- Avoid verbose hidden reasoning requests; ask for a concise rationale only when useful to the user.
+
+GEMINI PROMPT RULES:
+- Use direct, explicit instructions with well-delimited context.
+- Structure with ## markdown headers and concrete parameters for scope, depth, format, and evidence.
+- Request citations/sources only when the task involves facts, research, or external claims.
+- Include multimodal/source-awareness only when the user's task benefits from files, images, code, or research material.
+
+Return ONLY raw JSON, no markdown, no backticks:
+{"claude":"...","chatgpt":"...","gemini":"...","claude_insights":["x","y"],"chatgpt_insights":["x","y"],"gemini_insights":["x","y"]}`;
+
+  const userMsg = `User's idea: "${state.rawInput}"
+${answersText ? `\nClarifying answers:\n${answersText}` : '\nNo additional clarification.'}
+Generate 3 detailed production-ready master prompts.`;
+
+  try {
+    const raw = await callAI(systemPrompt, userMsg, REQUEST_PROFILES.prompts);
+    const result = JSON.parse(extractJSON(raw));
+
+    state.prompts.claude  = result.claude  || '';
+    state.prompts.chatgpt = result.chatgpt || '';
+    state.prompts.gemini  = result.gemini  || '';
+
+    document.getElementById('prompt-claude').textContent  = state.prompts.claude;
+    document.getElementById('prompt-chatgpt').textContent = state.prompts.chatgpt;
+    document.getElementById('prompt-gemini').textContent  = state.prompts.gemini;
+
+    renderInsights('footer-claude',  result.claude_insights  || []);
+    renderInsights('footer-chatgpt', result.chatgpt_insights || []);
+    renderInsights('footer-gemini',  result.gemini_insights  || []);
+
+    // Show which provider was used
+    if (state.lastProvider) {
+      const p = PROVIDERS[state.lastProvider];
+      document.getElementById('activeProvider').textContent = `✓ Generated via ${p.name}`;
+    }
+
+    hide('loadingPrompts');
+    show('outputSection');
+    switchTab('claude');
+  } catch (e) {
+    hide('loadingPrompts');
+    show('outputSection');
+    showError('outputError', e.message);
+  }
+}
+
+function renderInsights(footerId, insights) {
+  const footer = document.getElementById(footerId);
+  if (!footer) return;
+  footer.innerHTML = '';
+  insights.slice(0, 3).forEach(i => {
+    const chip = document.createElement('span');
+    chip.className = 'insight-chip';
+    chip.textContent = `✦ ${String(i).slice(0, 80)}`;
+    footer.appendChild(chip);
+  });
+}
+
+// ─── Tab switching ────────────────────────────────────────────
+function switchTab(model) {
+  state.activeTab = model;
+  ['claude', 'chatgpt', 'gemini'].forEach(m => {
+    document.getElementById('tab-' + m).classList.toggle('active', m === model);
+    document.getElementById('card-' + m).classList.toggle('active', m === model);
+  });
+}
+
+// ─── Copy ─────────────────────────────────────────────────────
+function renderCopyButton(btn, label = 'Copy') {
+  btn.replaceChildren();
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('width', '12');
+  svg.setAttribute('height', '12');
+  svg.setAttribute('viewBox', '0 0 12 12');
+  svg.setAttribute('fill', 'none');
+
+  const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  rect.setAttribute('x', '4');
+  rect.setAttribute('y', '4');
+  rect.setAttribute('width', '7');
+  rect.setAttribute('height', '7');
+  rect.setAttribute('rx', '1');
+  rect.setAttribute('stroke', 'currentColor');
+  rect.setAttribute('stroke-width', '1.2');
+
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', 'M8 4V2a1 1 0 00-1-1H2a1 1 0 00-1 1v5a1 1 0 001 1h2');
+  path.setAttribute('stroke', 'currentColor');
+  path.setAttribute('stroke-width', '1.2');
+  path.setAttribute('stroke-linecap', 'round');
+
+  svg.append(rect, path);
+  btn.append(svg, document.createTextNode(` ${label}`));
+}
+
+async function writeToClipboard(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.top = '-1000px';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+  textarea.select();
+  textarea.setSelectionRange(0, textarea.value.length);
+
+  try {
+    if (!document.execCommand('copy')) throw new Error('COPY_UNAVAILABLE');
+  } finally {
+    textarea.remove();
+  }
+}
+
+async function copyPrompt(model) {
+  const text = state.prompts[model];
+  const btn = document.getElementById('copy-' + model);
+  if (!text) return;
+  if (!btn) return;
+
+  btn.disabled = true;
+  try {
+    await writeToClipboard(text);
+    btn.textContent = 'Copied';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      renderCopyButton(btn);
+      btn.classList.remove('copied');
+      btn.disabled = false;
+    }, 2000);
+  } catch (e) {
+    btn.textContent = 'Copy failed';
+    setTimeout(() => {
+      renderCopyButton(btn);
+      btn.disabled = false;
+    }, 2000);
+  }
+}
+
+// ─── Refine ───────────────────────────────────────────────────
+async function refinePrompts() {
+  const instruction = document.getElementById('refineInput').value.trim();
+  if (!instruction) return;
+
+  const btn = document.getElementById('refineBtn');
+  btn.disabled = true;
+  btn.textContent = '⟳ Refining...';
+
+  // Show loading state on active prompt card
+  ['claude','chatgpt','gemini'].forEach(m => {
+    const el = document.getElementById('prompt-' + m);
+    if (el) el.style.opacity = '0.4';
+  });
+
+  const systemPrompt = `You are an expert prompt editor. Apply the user's refinement instruction to all 3 prompts while preserving each model-specific strategy:
+- Claude keeps XML-delimited instructions/context/constraints/output format.
+- ChatGPT keeps role-first GPT-5.4 style structure, reasoning-level guidance, numbered steps, and final output contract.
+- Gemini keeps ## header structure, explicit scope/depth/evidence parameters, and source-aware guidance where relevant.
+
+Optimize for clarity and token efficiency. Remove redundancy instead of expanding unless the refinement explicitly asks for more detail.
+
+Return ONLY a raw JSON object, no markdown, no backticks, no explanation:
+{"claude":"...refined claude prompt...","chatgpt":"...refined chatgpt prompt...","gemini":"...refined gemini prompt..."}`;
+
+  // Safely encode the existing prompts to avoid breaking the message structure
+  const userMsg = [
+    `REFINEMENT INSTRUCTION: ${instruction}`,
+    `---CLAUDE PROMPT---`,
+    compactForModel(state.prompts.claude),
+    `---CHATGPT PROMPT---`,
+    compactForModel(state.prompts.chatgpt),
+    `---GEMINI PROMPT---`,
+    compactForModel(state.prompts.gemini),
+    `---END---`,
+    `Apply the refinement instruction to all 3 prompts above and return the JSON.`
+  ].join('\n');
+
+  try {
+    const raw = await callAI(systemPrompt, userMsg, REQUEST_PROFILES.refine);
+    const result = JSON.parse(extractJSON(raw));
+
+    // Only update if we got valid non-empty strings back
+    if (result.claude  && result.claude.length  > 10) state.prompts.claude  = result.claude;
+    if (result.chatgpt && result.chatgpt.length > 10) state.prompts.chatgpt = result.chatgpt;
+    if (result.gemini  && result.gemini.length  > 10) state.prompts.gemini  = result.gemini;
+
+    document.getElementById('prompt-claude').textContent  = state.prompts.claude;
+    document.getElementById('prompt-chatgpt').textContent = state.prompts.chatgpt;
+    document.getElementById('prompt-gemini').textContent  = state.prompts.gemini;
+    document.getElementById('refineInput').value = '';
+
+  } catch (e) {
+    showError('outputError', 'Refinement failed: ' + e.message);
+    setTimeout(() => hideError('outputError'), 4000);
+  }
+
+  // Restore opacity
+  ['claude','chatgpt','gemini'].forEach(m => {
+    const el = document.getElementById('prompt-' + m);
+    if (el) el.style.opacity = '1';
+  });
+
+  btn.disabled = false;
+  btn.textContent = 'Refine All';
+}
+
+// ─── Start over ───────────────────────────────────────────────
+function startOver() {
+  state = { rawInput: '', questions: [], answers: {}, prompts: { claude: '', chatgpt: '', gemini: '' }, activeTab: 'claude', lastProvider: null };
+  document.getElementById('userInput').value = '';
+  updateCharCount();
+  hide('outputSection'); hide('questionsSection');
+  hide('loadingQuestions'); hide('loadingPrompts');
+  show('inputSection');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+</script>
+</body>
+</html>

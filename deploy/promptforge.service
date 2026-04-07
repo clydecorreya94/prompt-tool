@@ -1,0 +1,19 @@
+[Unit]
+Description=PromptForge secure proxy
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/clyde/prompt-tool
+EnvironmentFile=/home/clyde/prompt-tool/.env
+ExecStart=/usr/bin/node /home/clyde/prompt-tool/server.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=/home/clyde/prompt-tool
+
+[Install]
+WantedBy=multi-user.target
