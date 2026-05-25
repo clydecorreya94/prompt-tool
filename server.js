@@ -12,11 +12,11 @@ const RATE_LIMIT_MAX = 30;
 
 const PROVIDERS = {
   gemini: {
-    model: 'gemini-3-flash-preview',
+    model: 'gemini-2.5-flash',
     keyEnv: 'GEMINI_API_KEY'
   },
   groq: {
-    model: 'meta-llama/llama-4-scout-17b-16e-instruct',
+    model: 'openai/gpt-oss-120b',
     keyEnv: 'GROQ_API_KEY'
   }
 };

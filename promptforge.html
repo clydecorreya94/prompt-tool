@@ -884,7 +884,7 @@
   <div class="hero">
     <div class="hero-eyebrow">Stop vague prompting</div>
     <h1>Turn any idea into a <em>master prompt</em></h1>
-    <p class="hero-sub">Describe what you need in plain language. PromptForge asks the right questions, then generates perfectly engineered prompts — tailored for each AI tool's unique algorithm.</p>
+    <p class="hero-sub">Describe what you need in plain language. PromptForge asks the right questions, then generates production-ready prompts tailored to the current prompting patterns of Claude, ChatGPT, and Gemini.</p>
     <div class="tool-chips">
       <div class="chip claude"><div class="chip-dot" style="background:var(--claude)"></div> Claude</div>
       <div class="chip chatgpt"><div class="chip-dot" style="background:var(--chatgpt)"></div> ChatGPT</div>
@@ -944,7 +944,7 @@
   <div class="loading-section" id="loadingPrompts">
     <div class="loading-orb"></div>
     <div class="loading-text">Forging your prompts...</div>
-    <div class="loading-sub">Applying model-specific algorithms for Claude, ChatGPT & Gemini</div>
+    <div class="loading-sub">Applying current prompt patterns for Claude, ChatGPT & Gemini</div>
     <div id="activeProvider" style="margin-top:10px;font-size:11px;letter-spacing:0.08em;font-family:var(--font-body);transition:all 0.3s;"></div>
   </div>
 
@@ -976,7 +976,7 @@
           <div class="model-dot" style="background:var(--claude)"></div>
           <div>
             <div class="model-name" style="color:var(--claude)">Claude</div>
-            <div class="model-algo">XML tags · rich context · reasoning chain</div>
+            <div class="model-algo">XML structure · clear constraints · parseable sections</div>
           </div>
         </div>
         <button class="copy-btn" onclick="copyPrompt('claude')" id="copy-claude">
@@ -995,7 +995,7 @@
           <div class="model-dot" style="background:var(--chatgpt)"></div>
           <div>
             <div class="model-name" style="color:var(--chatgpt)">ChatGPT</div>
-            <div class="model-algo">Role-first · step structure · output schema</div>
+            <div class="model-algo">Outcome-first · success criteria · validation rules</div>
           </div>
         </div>
         <button class="copy-btn" onclick="copyPrompt('chatgpt')" id="copy-chatgpt">
@@ -1014,7 +1014,7 @@
           <div class="model-dot" style="background:var(--gemini)"></div>
           <div>
             <div class="model-name" style="color:var(--gemini)">Gemini</div>
-            <div class="model-algo">Scope-first · outline structure · source-aware</div>
+            <div class="model-algo">Direct instructions · delimited context · evidence controls</div>
           </div>
         </div>
         <button class="copy-btn" onclick="copyPrompt('gemini')" id="copy-gemini">
@@ -1047,7 +1047,7 @@
 
   <footer>
     <span>PromptForge · AI Prompt Engineer</span>
-    <span>Gemini · Groq</span>
+    <span>Gemini · Groq runtime</span>
   </footer>
 
 </div>
@@ -1057,12 +1057,12 @@
 const PROVIDERS = {
   gemini: {
     name: 'Gemini',
-    model: 'gemini-3-flash-preview',
+    model: 'gemini-2.5-flash',
     free: true
   },
   groq: {
     name: 'Groq',
-    model: 'meta-llama/llama-4-scout-17b-16e-instruct',
+    model: 'openai/gpt-oss-120b',
     free: true
   }
 };
@@ -1073,9 +1073,9 @@ const PROVIDER_CALLS = {
 };
 
 const REQUEST_PROFILES = {
-  questions: { maxTokens: 700, temperature: 0.2, json: true },
-  prompts: { maxTokens: 3200, temperature: 0.35, json: true },
-  refine: { maxTokens: 2600, temperature: 0.25, json: true }
+  questions: { maxTokens: 650, temperature: 0.2, json: true },
+  prompts: { maxTokens: 3000, temperature: 0.3, json: true },
+  refine: { maxTokens: 2400, temperature: 0.2, json: true }
 };
 
 const REQUEST_TIMEOUT_MS = 30000;
@@ -1158,7 +1158,7 @@ async function callProviderProxy(provider, systemPrompt, userMsg, profile) {
 
 // ─── Smart fallback caller ────────────────────────────────────
 async function callAI(systemPrompt, userMsg, profile = REQUEST_PROFILES.prompts) {
-  const order = ['groq', 'gemini'];
+  const order = ['gemini', 'groq'];
   let lastErr = null;
 
   for (const id of order) {
@@ -1227,7 +1227,7 @@ async function startClarification() {
   hide('inputSection');
   show('loadingQuestions');
 
-  const systemPrompt = `You are a senior prompt architect. Generate the minimum clarification needed to write high-performing prompts.
+  const systemPrompt = `You are a senior prompt architect. Generate only the minimum clarification needed to write strong modern prompts.
 
 Return ONLY a JSON array. No markdown, commentary, or code fences.
 Schema:
@@ -1235,11 +1235,12 @@ Schema:
 
 Rules:
 - Ask exactly 4 questions.
-- Prefer high-signal dimensions: target audience, output artifact, success criteria, constraints/context.
+- Prefer high-signal dimensions: output artifact, target audience, success criteria, constraints, available context.
 - Use "chips" for bounded choices with 3-5 short options.
 - Use "text" only when a free-form answer materially improves the prompt.
 - Keep each question under 140 characters.
-- Do not ask generic questions if the user's idea already answers them.`;
+- Do not ask generic questions if the user's idea already answers them.
+- Avoid low-value tone/style questions unless the task clearly depends on tone.`;
 
   try {
     const raw = await callAI(systemPrompt, `User's idea: "${input}"`, REQUEST_PROFILES.questions);
@@ -1323,32 +1324,41 @@ async function generatePrompts() {
     })
     .filter(Boolean).join('\n');
 
-  const systemPrompt = `You are a principal prompt engineer updating prompts for current frontier-model behavior. Generate 3 optimized master prompts, one each for Claude, ChatGPT, and Gemini, based on the user's idea and answers.
+  const systemPrompt = `You are a principal prompt engineer updating prompts for current model behavior. Generate 3 optimized master prompts, one each for Claude, ChatGPT, and Gemini, based on the user's idea and answers.
+
+Global rules:
+- Favor concise, outcome-first prompts over bloated process-heavy prompt stacks.
+- Each prompt must define the goal, success criteria, key constraints, available context, and the expected final output.
+- Include a brief blocked-case rule telling the model when to ask clarifying questions instead of guessing.
+- Do not ask the model to reveal hidden chain-of-thought or private reasoning.
+- Keep prompts production-ready and reusable, not chatty.
 
 CLAUDE PROMPT RULES:
-- Use clear XML tags to separate instructions, context, examples, constraints, and output format.
-- Be direct and specific, as if briefing a capable new teammate with no hidden context.
-- Include an explicit success criteria section and a short "ask clarifying questions only if blocked" rule.
-- For reasoning, request concise private analysis and a final answer; do not ask for hidden chain-of-thought to be exposed.
+- Use consistent XML tags to separate role, objective, context, constraints, process hints, and output format.
+- Keep the structure easy to scan and easy to edit later.
+- Use direct instructions and explicit success criteria.
+- If examples are useful, include a short placeholder section rather than inventing fake examples.
 
 CHATGPT PROMPT RULES:
-- Target GPT-5.4 / ChatGPT-style behavior: clear role, objective, context, constraints, and explicit final output contract.
-- Include a recommended reasoning level: none/low for simple drafting, medium for multi-step planning, high only for complex analysis.
-- Use numbered steps and a validation checklist.
-- Avoid verbose hidden reasoning requests; ask for a concise rationale only when useful to the user.
+- Target current GPT-5.5 / ChatGPT behavior.
+- Use an outcome-first structure: role, objective, success criteria, constraints, available context, and final answer contract.
+- Recommend a reasoning effort level: low, medium, or high, with a short note for when that level fits.
+- Prefer decision rules and stopping conditions over rigid step-by-step micromanagement.
+- Include a short validation checklist.
 
 GEMINI PROMPT RULES:
-- Use direct, explicit instructions with well-delimited context.
-- Structure with ## markdown headers and concrete parameters for scope, depth, format, and evidence.
-- Request citations/sources only when the task involves facts, research, or external claims.
-- Include multimodal/source-awareness only when the user's task benefits from files, images, code, or research material.
+- Use direct, explicit instructions with clearly delimited context.
+- Structure with ## markdown headers and concrete parameters for scope, depth, format, and evidence needs.
+- Put critical instructions at the start and keep the wording precise.
+- Request citations or source-grounding only when the task involves factual claims, research, or external materials.
+- Include multimodal or large-context guidance only when the task would benefit from files, images, code, or source material.
 
 Return ONLY raw JSON, no markdown, no backticks:
 {"claude":"...","chatgpt":"...","gemini":"...","claude_insights":["x","y"],"chatgpt_insights":["x","y"],"gemini_insights":["x","y"]}`;
 
   const userMsg = `User's idea: "${state.rawInput}"
 ${answersText ? `\nClarifying answers:\n${answersText}` : '\nNo additional clarification.'}
-Generate 3 detailed production-ready master prompts.`;
+Generate 3 concise, production-ready master prompts.`;
 
   try {
     const raw = await callAI(systemPrompt, userMsg, REQUEST_PROFILES.prompts);
@@ -1495,9 +1505,9 @@ async function refinePrompts() {
   });
 
   const systemPrompt = `You are an expert prompt editor. Apply the user's refinement instruction to all 3 prompts while preserving each model-specific strategy:
-- Claude keeps XML-delimited instructions/context/constraints/output format.
-- ChatGPT keeps role-first GPT-5.4 style structure, reasoning-level guidance, numbered steps, and final output contract.
-- Gemini keeps ## header structure, explicit scope/depth/evidence parameters, and source-aware guidance where relevant.
+- Claude keeps XML-delimited sections and explicit success criteria.
+- ChatGPT keeps current GPT-5.5 outcome-first structure, reasoning-effort guidance, stopping conditions, and final output contract.
+- Gemini keeps ## header structure, direct wording, explicit scope/depth/evidence parameters, and source-aware guidance where relevant.
 
 Optimize for clarity and token efficiency. Remove redundancy instead of expanding unless the refinement explicitly asks for more detail.
 

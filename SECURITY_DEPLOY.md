@@ -1,6 +1,6 @@
 # PromptForge Secure Deployment
 
-The browser must not receive Gemini or Groq keys. Run `server.js` with keys in the server environment and proxy nginx to it.
+The browser must not receive Gemini or Groq keys. Run `server.js` with keys in the server environment and proxy nginx to it. The current runtime defaults are `gemini-2.5-flash` and `openai/gpt-oss-120b`.
 
 1. Create `/home/clyde/prompt-tool/.env` from `.env.example` and set:
 
@@ -33,6 +33,7 @@ sudo systemctl restart promptforge
 ```bash
 curl -I http://127.0.0.1:8081/
 curl -sS http://127.0.0.1:8081/api/ai
+npm run check:all
 ```
 
-Expected `/api/ai` response for GET is `METHOD_NOT_ALLOWED` or `NOT_FOUND`; the endpoint should no longer expose provider keys or browser-call vendor APIs directly.
+Expected `/api/ai` response for GET is `METHOD_NOT_ALLOWED` or `NOT_FOUND`; the endpoint should no longer expose provider keys or browser-call vendor APIs directly. Also verify the local source tree before deploy or push with `git status --short --ignored`.

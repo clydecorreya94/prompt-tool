@@ -2,7 +2,7 @@
 
 PromptForge is a small prompt-engineering web app that turns a rough idea into optimized prompts for Claude, ChatGPT, and Gemini.
 
-The app asks clarifying questions, generates model-specific master prompts, and supports refining all generated prompts together.
+The app asks clarifying questions, generates model-specific master prompts, and supports refining all generated prompts together. The current implementation uses Gemini or Groq on the server to synthesize those prompt variants. The generated outputs are prompt templates for Claude, ChatGPT, and Gemini, not direct first-party API calls to Anthropic or OpenAI.
 
 ## Project Structure
 
@@ -73,13 +73,33 @@ Open:
 http://127.0.0.1:3000/
 ```
 
+## Runtime defaults
+
+Current server-side defaults:
+
+- Gemini: `gemini-2.5-flash`
+- Groq: `openai/gpt-oss-120b`
+
+Prompt strategy defaults:
+
+- Claude: XML-delimited sections, explicit constraints, parseable output contract
+- ChatGPT: GPT-5.5-style outcome-first structure, success criteria, reasoning-effort guidance
+- Gemini: direct instructions, delimited context, explicit evidence controls
+
+These models generate the Claude/ChatGPT/Gemini prompt variants shown in the UI. They are not direct Anthropic or OpenAI API integrations.
+
 ## Checks
 
-Run the proxy syntax check:
+Run the local validation checks:
 
 ```bash
-npm run check
+npm run check:all
 ```
+
+This runs:
+
+- `npm run check` for the Node proxy syntax
+- `npm run check:frontend` for the inline browser script parse check
 
 The frontend is a single HTML file, so there is no build step.
 
@@ -112,3 +132,12 @@ Expected:
 ```
 
 If `.env` appears as staged or untracked with `?? .env`, stop and fix `.gitignore` before pushing.
+
+## Pre-Push Checklist
+
+Before pushing to GitHub:
+
+- run `npm run check:all`
+- verify `git status --short --ignored` still shows `!! .env`
+- confirm no real API keys were copied into tracked files
+- review the diff for prompt wording changes, since behavior is prompt-driven
