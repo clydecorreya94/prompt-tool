@@ -37,3 +37,10 @@ npm run check:all
 ```
 
 Expected `/api/ai` response for GET is `METHOD_NOT_ALLOWED` or `NOT_FOUND`; the endpoint should no longer expose provider keys or browser-call vendor APIs directly. Also verify the local source tree before deploy or push with `git status --short --ignored`.
+
+## Proxy notes
+
+- `proxy_read_timeout` in the nginx template is 60s, deliberately above the app's 45s upstream timeout. Lowering it below 45s makes nginx return 504 before a long generation finishes.
+- `client_max_body_size` is 64k while the app caps bodies at 48 KB and answers 413 itself.
+- Rate-limit buckets use the first `X-Forwarded-For` hop only when the TCP peer is loopback. If nginx runs on another host, set that expectation in the nginx config or the app falls back to the socket address (all clients share one bucket).
+- `npm start` loads `.env` directly, so nothing extra is needed for local runs; the systemd unit also passes `EnvironmentFile`, and real environment variables take precedence over the file.

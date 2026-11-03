@@ -37,9 +37,9 @@ GROQ_API_KEY
 
 The proxy also applies:
 
-- request size limits
-- request timeout handling
-- simple per-IP rate limiting
+- request size limits (48 KB body cap, answered with a JSON 413)
+- request timeout handling (45 s upstream budget)
+- simple per-IP rate limiting, keyed off `X-Forwarded-For`/`X-Real-IP` when the peer is loopback (the nginx setup) and off the socket address otherwise
 - same-origin validation using `Origin`, `Host`, and `X-Forwarded-Host`
 - security headers including CSP, `X-Frame-Options`, `nosniff`, and `Referrer-Policy`
 
@@ -66,6 +66,8 @@ Start the app:
 ```bash
 npm start
 ```
+
+`server.js` loads `.env` itself (dependency-free), and real environment variables still win, so `PORT=4000 npm start` or systemd's `EnvironmentFile` override the file.
 
 Open:
 
@@ -100,8 +102,9 @@ This runs:
 
 - `npm run check` for the Node proxy syntax
 - `npm run check:frontend` for the inline browser script parse check
+- `npm test` for the `node:test` suite in `test/`
 
-The frontend is a single HTML file, so there is no build step.
+The frontend is a single HTML file, so there is no build step. `npm test` covers server-side validation, origin/IP handling, rate-limit bucketing, the 413 body limit over real HTTP, and the frontend JSON extraction/truncation helpers.
 
 ## Deployment
 

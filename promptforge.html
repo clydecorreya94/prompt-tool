@@ -600,6 +600,26 @@
     color: var(--text);
   }
 
+  .output-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .provider-badge {
+    display: none;
+    align-items: center;
+    padding: 3px 10px;
+    border: 1px solid var(--border);
+    border-radius: 0;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
   /* Tab bar */
   .tab-bar {
     display: flex;
@@ -955,7 +975,10 @@
     <div class="step-label"><span>3</span> Your master prompts</div>
     <div class="output-header">
       <div class="output-title">Copy, export, or paste into any AI tool</div>
-      <button class="btn-secondary" onclick="exportPromptsTxt()" id="exportTxtBtn">Export All .txt</button>
+      <div class="output-actions">
+        <span class="provider-badge" id="outputProvider"></span>
+        <button class="btn-secondary" onclick="exportPromptsTxt()" id="exportTxtBtn">Export All .txt</button>
+      </div>
     </div>
 
     <div class="error-box" id="outputError"></div>
@@ -1077,11 +1100,11 @@ const PROVIDER_CALLS = {
 
 const REQUEST_PROFILES = {
   questions: { maxTokens: 650, temperature: 0.2, json: true },
-  prompts: { maxTokens: 3000, temperature: 0.3, json: true },
-  refine: { maxTokens: 2400, temperature: 0.2, json: true }
+  prompts: { maxTokens: 6500, temperature: 0.25, json: true },
+  refine: { maxTokens: 5200, temperature: 0.2, json: true }
 };
 
-const REQUEST_TIMEOUT_MS = 30000;
+const REQUEST_TIMEOUT_MS = 45000;
 const MAX_REFINEMENT_PROMPT_CHARS = 3600;
 
 // ─── State ───────────────────────────────────────────────────
@@ -1104,8 +1127,12 @@ async function fetchWithTimeout(url, options = {}) {
   }
 }
 
+function stripCodeFences(str) {
+  return String(str || '').replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+}
+
 function extractJSON(str, boundary = 'object') {
-  str = String(str || '').replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+  str = stripCodeFences(str);
   const startToken = boundary === 'array' ? '[' : '{';
   const endToken = boundary === 'array' ? ']' : '}';
   const start = str.indexOf(startToken);
@@ -1114,6 +1141,20 @@ function extractJSON(str, boundary = 'object') {
   return str.slice(start, end + 1).replace(/("(?:[^"\\]|\\.)*")/g, match =>
     match.replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t')
   );
+}
+
+function parseAIJSON(raw, boundary = 'object') {
+  try {
+    return JSON.parse(extractJSON(raw, boundary));
+  } catch (error) {
+    const msg = String(error?.message || '');
+    const trimmed = stripCodeFences(raw);
+    const startsLikeJSON = boundary === 'array' ? trimmed.startsWith('[') : trimmed.startsWith('{');
+    if (/unterminated string|unexpected end|end of json/i.test(msg) || (/no json/i.test(msg) && startsLikeJSON)) {
+      throw new Error('TRUNCATED_JSON');
+    }
+    throw error;
+  }
 }
 
 function compactForModel(text, maxChars = MAX_REFINEMENT_PROMPT_CHARS) {
@@ -1198,6 +1239,19 @@ function setProviderIndicator(name, status) {
   el.style.textShadow = status === 'ok' ? '0 0 6px rgba(0,255,65,0.5)' : 'none';
 }
 
+function setProviderBadge() {
+  const el = document.getElementById('outputProvider');
+  if (!el) return;
+  const provider = state.lastProvider && PROVIDERS[state.lastProvider];
+  if (!provider) {
+    el.textContent = '';
+    el.style.display = 'none';
+    return;
+  }
+  el.textContent = `✓ ${provider.name} · ${provider.model}`;
+  el.style.display = 'inline-flex';
+}
+
 // ─── UI Helpers ───────────────────────────────────────────────
 const FLEX_IDS = ['loadingQuestions', 'loadingPrompts'];
 function show(id) {
@@ -1247,7 +1301,7 @@ Rules:
 
   try {
     const raw = await callAI(systemPrompt, `User's idea: "${input}"`, REQUEST_PROFILES.questions);
-    state.questions = JSON.parse(extractJSON(raw, 'array')).slice(0, 4).map(sanitizeQuestion);
+    state.questions = parseAIJSON(raw, 'array').slice(0, 4).map(sanitizeQuestion);
     hide('loadingQuestions');
     renderQuestions();
     show('questionsSection');
@@ -1314,6 +1368,20 @@ function skipQuestions() {
   generatePrompts();
 }
 
+async function parseAICall(systemPrompt, userMsg, profile) {
+  const raw = await callAI(systemPrompt, userMsg, profile);
+  try {
+    return parseAIJSON(raw);
+  } catch (error) {
+    if (error.message !== 'TRUNCATED_JSON') throw error;
+  }
+
+  const retryPrompt = systemPrompt + "\n\nThe prior response was invalid because it was cut off mid-JSON string. Regenerate a shorter response. Keep each prompt under 1,200 characters and return one complete raw JSON object only.";
+  const retryMsg = userMsg + "\n\nRegenerate with shorter prompt strings. Do not include markdown, comments, or text outside JSON.";
+  const retryRaw = await callAI(retryPrompt, retryMsg, profile);
+  return parseAIJSON(retryRaw);
+}
+
 // ─── STEP 2: Generate 3 prompts ──────────────────────────────
 async function generatePrompts() {
   hide('questionsSection');
@@ -1335,6 +1403,8 @@ Global rules:
 - Include a brief blocked-case rule telling the model when to ask clarifying questions instead of guessing.
 - Do not ask the model to reveal hidden chain-of-thought or private reasoning.
 - Keep prompts production-ready and reusable, not chatty.
+- Keep each model prompt under 1,800 characters so the JSON object cannot be truncated.
+- Escape all quotes and newlines correctly for JSON strings.
 
 CLAUDE PROMPT RULES:
 - Use consistent XML tags to separate role, objective, context, constraints, process hints, and output format.
@@ -1364,8 +1434,7 @@ ${answersText ? `\nClarifying answers:\n${answersText}` : '\nNo additional clari
 Generate 3 concise, production-ready master prompts.`;
 
   try {
-    const raw = await callAI(systemPrompt, userMsg, REQUEST_PROFILES.prompts);
-    const result = JSON.parse(extractJSON(raw));
+    const result = await parseAICall(systemPrompt, userMsg, REQUEST_PROFILES.prompts);
 
     state.prompts.claude  = result.claude  || '';
     state.prompts.chatgpt = result.chatgpt || '';
@@ -1379,11 +1448,7 @@ Generate 3 concise, production-ready master prompts.`;
     renderInsights('footer-chatgpt', result.chatgpt_insights || []);
     renderInsights('footer-gemini',  result.gemini_insights  || []);
 
-    // Show which provider was used
-    if (state.lastProvider) {
-      const p = PROVIDERS[state.lastProvider];
-      document.getElementById('activeProvider').textContent = `✓ Generated via ${p.name}`;
-    }
+    setProviderBadge();
 
     hide('loadingPrompts');
     show('outputSection');
@@ -1559,7 +1624,11 @@ async function refinePrompts() {
 Optimize for clarity and token efficiency. Remove redundancy instead of expanding unless the refinement explicitly asks for more detail.
 
 Return ONLY a raw JSON object, no markdown, no backticks, no explanation:
-{"claude":"...refined claude prompt...","chatgpt":"...refined chatgpt prompt...","gemini":"...refined gemini prompt..."}`;
+{"claude":"...refined claude prompt...","chatgpt":"...refined chatgpt prompt...","gemini":"...refined gemini prompt..."}
+
+Output rules:
+- Keep each refined prompt under 1,800 characters so the JSON object cannot be truncated.
+- Escape all quotes and newlines correctly for JSON strings.`;
 
   // Safely encode the existing prompts to avoid breaking the message structure
   const userMsg = [
@@ -1575,8 +1644,7 @@ Return ONLY a raw JSON object, no markdown, no backticks, no explanation:
   ].join('\n');
 
   try {
-    const raw = await callAI(systemPrompt, userMsg, REQUEST_PROFILES.refine);
-    const result = JSON.parse(extractJSON(raw));
+    const result = await parseAICall(systemPrompt, userMsg, REQUEST_PROFILES.refine);
 
     // Only update if we got valid non-empty strings back
     if (result.claude  && result.claude.length  > 10) state.prompts.claude  = result.claude;
@@ -1587,6 +1655,8 @@ Return ONLY a raw JSON object, no markdown, no backticks, no explanation:
     document.getElementById('prompt-chatgpt').textContent = state.prompts.chatgpt;
     document.getElementById('prompt-gemini').textContent  = state.prompts.gemini;
     document.getElementById('refineInput').value = '';
+    hideError('outputError');
+    setProviderBadge();
 
   } catch (e) {
     showError('outputError', 'Refinement failed: ' + e.message);
@@ -1608,6 +1678,7 @@ function startOver() {
   state = { rawInput: '', questions: [], answers: {}, prompts: { claude: '', chatgpt: '', gemini: '' }, activeTab: 'claude', lastProvider: null };
   document.getElementById('userInput').value = '';
   updateCharCount();
+  setProviderBadge();
   hide('outputSection'); hide('questionsSection');
   hide('loadingQuestions'); hide('loadingPrompts');
   show('inputSection');

@@ -3,7 +3,8 @@
     "start": "node server.js",
     "check": "node --check server.js",
     "check:frontend": "node -e \"const fs=require('fs'); const html=fs.readFileSync('promptforge.html','utf8'); const m=html.match(/<script>([\\s\\S]*)<\\/script>/); if(!m) throw new Error('No script tag found'); new Function(m[1]); console.log('frontend script parse OK');\"",
-    "check:all": "npm run check && npm run check:frontend"
+    "test": "node --test test/",
+    "check:all": "npm run check && npm run check:frontend && npm test"
   },
   "engines": {
     "node": ">=18"
