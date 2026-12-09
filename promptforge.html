@@ -273,6 +273,34 @@
   /* ── INPUT SECTION ── */
   .input-section { margin-bottom: 32px; }
 
+  /* ── ACCESS GATE ── */
+  .access-section { display: none; margin-bottom: 32px; }
+
+  .access-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 24px;
+    clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  }
+
+  .access-sub {
+    color: var(--text-muted);
+    font-size: 12px;
+    max-width: 520px;
+    margin-bottom: 16px;
+  }
+
+  .access-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .access-row .refine-input { min-width: 200px; }
+
+  .access-row .btn-primary:disabled { opacity: 0.6; cursor: wait; }
+
   .input-label {
     font-family: var(--font-head);
     font-size: 18px;
@@ -731,6 +759,100 @@
 
   .copy-btn:hover { border-color: rgba(0,255,65,0.4); color: var(--accent); box-shadow: var(--neon-border-glow); }
   .copy-btn.copied { color: var(--accent); border-color: rgba(0,255,65,0.5); box-shadow: var(--neon-glow); text-shadow: 0 0 6px rgba(0,255,65,0.6); }
+  .copy-btn:disabled, .regen-btn:disabled { opacity: 0.6; cursor: wait; }
+
+  .prompt-card-actions { display: flex; align-items: center; gap: 8px; }
+
+  .regen-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 0;
+    color: var(--text-muted);
+    font-family: var(--font-body);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .regen-btn:hover:not(:disabled) { border-color: rgba(255,255,255,0.35); color: var(--text); }
+
+  .regen-panel {
+    display: none;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+
+  .regen-panel.open { display: block; }
+
+  .regen-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--border);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .regen-panel-head .regen-status { color: var(--accent); text-shadow: 0 0 6px rgba(0,255,65,0.4); }
+
+  .regen-stream {
+    margin: 0;
+    padding: 18px 20px;
+    max-height: 320px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: var(--font-body);
+    font-size: 12px;
+    line-height: 1.75;
+    color: #a0d4ac;
+  }
+
+  .regen-diff {
+    display: none;
+    max-height: 320px;
+    overflow-y: auto;
+    padding: 12px 0;
+    font-family: var(--font-body);
+    font-size: 12px;
+    line-height: 1.7;
+  }
+
+  .regen-diff.open { display: block; }
+
+  .diff-line {
+    display: flex;
+    gap: 10px;
+    padding: 0 20px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .diff-line .diff-marker { flex: 0 0 10px; user-select: none; opacity: 0.7; }
+  .diff-line.diff-same { color: var(--text-muted); }
+  .diff-line.diff-add { background: rgba(0,255,65,0.08); color: #b6f5c4; }
+  .diff-line.diff-del { background: rgba(239,68,68,0.1); color: #f3a5a5; }
+
+  .regen-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 12px 20px;
+    border-top: 1px solid var(--border);
+  }
+
+  .regen-actions .btn-primary,
+  .regen-actions .btn-secondary { padding: 7px 16px; font-size: 11px; }
 
   .prompt-body {
     padding: 24px;
@@ -914,6 +1036,27 @@
     </div>
   </div>
 
+  <!-- ACCESS GATE -->
+  <div class="access-section" id="accessSection">
+    <div class="access-card">
+      <div class="step-label"><span>·</span> Restricted access</div>
+      <div class="input-label">Access code</div>
+      <p class="access-sub">This instance spends shared AI credits. Enter the access code to continue.</p>
+      <div class="access-row">
+        <input
+          class="refine-input"
+          id="accessCode"
+          type="password"
+          autocomplete="current-password"
+          placeholder="Access code"
+          onkeydown="if(event.key==='Enter') unlockApp()"
+        />
+        <button class="btn-primary" onclick="unlockApp()" id="unlockBtn">Unlock</button>
+      </div>
+      <div class="error-box" id="accessError"></div>
+    </div>
+  </div>
+
   <!-- STEP 1: INPUT -->
   <div class="input-section" id="inputSection">
     <div class="step-label"><span>1</span> Describe your idea or task</div>
@@ -978,6 +1121,7 @@
       <div class="output-actions">
         <span class="provider-badge" id="outputProvider"></span>
         <button class="btn-secondary" onclick="exportPromptsTxt()" id="exportTxtBtn">Export All .txt</button>
+        <button class="btn-secondary" onclick="exportPromptsJSON()" id="exportJsonBtn">Export .json</button>
       </div>
     </div>
 
@@ -1002,13 +1146,28 @@
           <div class="model-dot" style="background:var(--claude)"></div>
           <div>
             <div class="model-name" style="color:var(--claude)">Claude</div>
-            <div class="model-algo">XML structure · clear constraints · parseable sections</div>
+            <div class="model-algo">Opus 5.5 · XML sections · examples · success criteria</div>
           </div>
         </div>
-        <button class="copy-btn" onclick="copyPrompt('claude')" id="copy-claude">
-          <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><rect x="4" y="4" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.2"/><path d="M8 4V2a1 1 0 00-1-1H2a1 1 0 00-1 1v5a1 1 0 001 1h2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
-          Copy
-        </button>
+        <div class="prompt-card-actions">
+          <button class="regen-btn" onclick="regeneratePrompt('claude')" id="regen-claude-btn">⟳ Regenerate</button>
+          <button class="copy-btn" onclick="copyPrompt('claude')" id="copy-claude">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><rect x="4" y="4" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.2"/><path d="M8 4V2a1 1 0 00-1-1H2a1 1 0 00-1 1v5a1 1 0 001 1h2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+            Copy
+          </button>
+        </div>
+      </div>
+      <div class="regen-panel" id="regen-claude">
+        <div class="regen-panel-head">
+          <span>Preview · changes not applied</span>
+          <span class="regen-status" id="regen-status-claude">streaming…</span>
+        </div>
+        <pre class="regen-stream" id="regen-stream-claude"></pre>
+        <div class="regen-diff" id="regen-diff-claude"></div>
+        <div class="regen-actions" id="regen-actions-claude" style="display:none">
+          <button class="btn-primary" onclick="acceptRegeneration('claude')" id="accept-claude">Use this version</button>
+          <button class="btn-secondary" onclick="discardRegeneration('claude')">Keep current</button>
+        </div>
       </div>
       <div class="prompt-body" id="prompt-claude">—</div>
       <div class="prompt-card-footer" id="footer-claude"></div>
@@ -1021,13 +1180,28 @@
           <div class="model-dot" style="background:var(--chatgpt)"></div>
           <div>
             <div class="model-name" style="color:var(--chatgpt)">ChatGPT</div>
-            <div class="model-algo">Outcome-first · success criteria · validation rules</div>
+            <div class="model-algo">GPT-6.2 · outcome-first · assumptions · output contract</div>
           </div>
         </div>
-        <button class="copy-btn" onclick="copyPrompt('chatgpt')" id="copy-chatgpt">
-          <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><rect x="4" y="4" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.2"/><path d="M8 4V2a1 1 0 00-1-1H2a1 1 0 00-1 1v5a1 1 0 001 1h2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
-          Copy
-        </button>
+        <div class="prompt-card-actions">
+          <button class="regen-btn" onclick="regeneratePrompt('chatgpt')" id="regen-chatgpt-btn">⟳ Regenerate</button>
+          <button class="copy-btn" onclick="copyPrompt('chatgpt')" id="copy-chatgpt">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><rect x="4" y="4" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.2"/><path d="M8 4V2a1 1 0 00-1-1H2a1 1 0 00-1 1v5a1 1 0 001 1h2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+            Copy
+          </button>
+        </div>
+      </div>
+      <div class="regen-panel" id="regen-chatgpt">
+        <div class="regen-panel-head">
+          <span>Preview · changes not applied</span>
+          <span class="regen-status" id="regen-status-chatgpt">streaming…</span>
+        </div>
+        <pre class="regen-stream" id="regen-stream-chatgpt"></pre>
+        <div class="regen-diff" id="regen-diff-chatgpt"></div>
+        <div class="regen-actions" id="regen-actions-chatgpt" style="display:none">
+          <button class="btn-primary" onclick="acceptRegeneration('chatgpt')" id="accept-chatgpt">Use this version</button>
+          <button class="btn-secondary" onclick="discardRegeneration('chatgpt')">Keep current</button>
+        </div>
       </div>
       <div class="prompt-body" id="prompt-chatgpt">—</div>
       <div class="prompt-card-footer" id="footer-chatgpt"></div>
@@ -1040,13 +1214,28 @@
           <div class="model-dot" style="background:var(--gemini)"></div>
           <div>
             <div class="model-name" style="color:var(--gemini)">Gemini</div>
-            <div class="model-algo">Direct instructions · delimited context · evidence controls</div>
+            <div class="model-algo">Gemini 3.8 · direct · delimited context · evidence controls</div>
           </div>
         </div>
-        <button class="copy-btn" onclick="copyPrompt('gemini')" id="copy-gemini">
-          <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><rect x="4" y="4" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.2"/><path d="M8 4V2a1 1 0 00-1-1H2a1 1 0 00-1 1v5a1 1 0 001 1h2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
-          Copy
-        </button>
+        <div class="prompt-card-actions">
+          <button class="regen-btn" onclick="regeneratePrompt('gemini')" id="regen-gemini-btn">⟳ Regenerate</button>
+          <button class="copy-btn" onclick="copyPrompt('gemini')" id="copy-gemini">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><rect x="4" y="4" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.2"/><path d="M8 4V2a1 1 0 00-1-1H2a1 1 0 00-1 1v5a1 1 0 001 1h2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+            Copy
+          </button>
+        </div>
+      </div>
+      <div class="regen-panel" id="regen-gemini">
+        <div class="regen-panel-head">
+          <span>Preview · changes not applied</span>
+          <span class="regen-status" id="regen-status-gemini">streaming…</span>
+        </div>
+        <pre class="regen-stream" id="regen-stream-gemini"></pre>
+        <div class="regen-diff" id="regen-diff-gemini"></div>
+        <div class="regen-actions" id="regen-actions-gemini" style="display:none">
+          <button class="btn-primary" onclick="acceptRegeneration('gemini')" id="accept-gemini">Use this version</button>
+          <button class="btn-secondary" onclick="discardRegeneration('gemini')">Keep current</button>
+        </div>
       </div>
       <div class="prompt-body" id="prompt-gemini">—</div>
       <div class="prompt-card-footer" id="footer-gemini"></div>
@@ -1083,7 +1272,7 @@
 const PROVIDERS = {
   gemini: {
     name: 'Gemini',
-    model: 'gemini-2.5-flash',
+    model: 'gemini-3.8-flash',
     free: true
   },
   groq: {
@@ -1101,11 +1290,47 @@ const PROVIDER_CALLS = {
 const REQUEST_PROFILES = {
   questions: { maxTokens: 650, temperature: 0.2, json: true },
   prompts: { maxTokens: 6500, temperature: 0.25, json: true },
-  refine: { maxTokens: 5200, temperature: 0.2, json: true }
+  refine: { maxTokens: 5200, temperature: 0.2, json: true },
+  regenerate: { maxTokens: 1400, temperature: 0.35, json: false }
+};
+
+const MODEL_LABELS = {
+  claude: 'Claude Opus 5.5 / Sonnet 5.5',
+  chatgpt: 'ChatGPT on GPT-6.2 Astra / Sol',
+  gemini: 'Gemini 3.8 Flash'
 };
 
 const REQUEST_TIMEOUT_MS = 45000;
 const MAX_REFINEMENT_PROMPT_CHARS = 3600;
+
+// Model-specific guidance, kept in one place so generation and refinement use
+// the same playbook. Reflects vendor guidance current as of December 2026.
+const MODEL_PLAYBOOK = {
+  claude: `CLAUDE (Opus 5.5 / Sonnet 5.5) PROMPT RULES:
+- Use consistent XML tags: <role>, <objective>, <context>, <constraints>, <output_format>, <success_criteria>.
+- Put long source material inside <context> (documents nested in <document index="n">) and place the actual request after it.
+- State success criteria as observable checks, and name the role plus intended audience.
+- Wrap examples in <example>, multiple examples in <examples>; include 3-5 short, relevant ones only when format matters.
+- Adaptive thinking is always on: never ask for chain-of-thought, ask for the deliverable and stated assumptions instead.
+- Calibrate response length explicitly; do not add vague "be concise" wording.`,
+
+  chatgpt: `CHATGPT (GPT-6.2 Astra / Sol) PROMPT RULES:
+- GPT-6.2 is already concise and direct by default: do not tell it to "be concise"; specify audience, deliverable, length, and verbosity instead.
+- Use an outcome-first structure: role, objective, success criteria, constraints, available context, output contract.
+- Give room for autonomy: make reasonable, reversible assumptions and continue; stop only when blocked, scope changes, or a decision is genuinely the user's.
+- Recommend a reasoning effort: medium by default, high for hard multi-step work; avoid "none"/"minimal" on GPT-6.2.
+- Prefer decision rules and stopping conditions over rigid step-by-step micromanagement.
+- End with an output contract ("Return exactly ... in this order") plus a short validation checklist.`,
+
+  gemini: `GEMINI (3.8 Flash) PROMPT RULES:
+- Be precise and direct; define every ambiguous term or parameter explicitly.
+- Choose ONE delimiter style (XML tags or Markdown headings) and use it consistently; never mix styles in one prompt.
+- Put critical role, constraints, and output format first.
+- For long context, put the source material first and the actual request last, bridged with "Based on the information above...".
+- Gemini 3.8 is efficient by default: explicitly request the depth, detail, or conversational tone you need.
+- Ask it to "think carefully before answering" only for hard reasoning; never ask it to print its reasoning.
+- For factual claims or research, add a grounding rule: rely only on provided context and say when information is missing.`
+};
 
 // ─── State ───────────────────────────────────────────────────
 let state = {
@@ -1113,8 +1338,11 @@ let state = {
   questions: [],
   answers: {},
   prompts: { claude: '', chatgpt: '', gemini: '' },
+  insights: { claude: [], chatgpt: [], gemini: [] },
+  pending: { claude: null, chatgpt: null, gemini: null },
   activeTab: 'claude',
-  lastProvider: null
+  lastProvider: null,
+  lastModel: null
 };
 
 async function fetchWithTimeout(url, options = {}) {
@@ -1192,12 +1420,17 @@ async function callProviderProxy(provider, systemPrompt, userMsg, profile) {
     body: JSON.stringify({ provider, systemPrompt, userMsg, profile })
   });
   if (res.status === 429) throw new Error('RATE_LIMIT');
+  if (res.status === 401) throw new Error('UNAUTHORIZED');
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(data.error || `PROXY_${res.status}`);
   }
   if (!data.text) throw new Error('PROXY_EMPTY');
-  return data.text;
+  return {
+    text: data.text,
+    provider: data.provider || provider,
+    model: data.model || PROVIDERS[provider]?.model || ''
+  };
 }
 
 // ─── Smart fallback caller ────────────────────────────────────
@@ -1212,16 +1445,125 @@ async function callAI(systemPrompt, userMsg, profile = REQUEST_PROFILES.prompts)
       setProviderIndicator(provider.name, 'trying');
       const result = await fn(systemPrompt, userMsg, profile);
       state.lastProvider = id;
+      state.lastModel = result.model || provider.model;
       setProviderIndicator(provider.name, 'ok');
-      return result;
+      return result.text;
     } catch (e) {
       lastErr = e;
+      if (e.message === 'UNAUTHORIZED') throw e;
       if (e.message === 'NO_KEY') continue;
       if (e.message === 'RATE_LIMIT') {
         setProviderIndicator(provider.name, 'rate_limit');
         continue;
       }
       console.warn(`${provider.name} failed:`, e.message);
+      continue;
+    }
+  }
+
+  throw new Error(`All providers failed or no keys configured. Last error: ${lastErr?.message || 'none'}`);
+}
+
+// ─── Streaming provider calls ─────────────────────────────────
+async function streamProvider(provider, systemPrompt, userMsg, profile, onDelta) {
+  const controller = new AbortController();
+  // Idle timeout, not a total budget: a long generation is fine as long as the
+  // provider keeps sending bytes, but a stalled stream should not hang forever.
+  let timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const resetIdleTimer = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  };
+  let model = PROVIDERS[provider]?.model || '';
+  let text = '';
+
+  try {
+    const res = await fetch('/api/ai', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+      body: JSON.stringify({ provider, systemPrompt, userMsg, profile, stream: true }),
+      signal: controller.signal
+    });
+
+    if (res.status === 429) throw new Error('RATE_LIMIT');
+    if (res.status === 401) throw new Error('UNAUTHORIZED');
+    if (!res.ok || !res.body) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || `PROXY_${res.status}`);
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        resetIdleTimer();
+        buffer += decoder.decode(value, { stream: true });
+        buffer = buffer.replace(/\r\n/g, '\n');
+
+        const events = buffer.split('\n\n');
+        buffer = events.pop() || '';
+        for (const event of events) {
+          for (const line of event.split('\n')) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith('data:')) continue;
+            const raw = trimmed.slice(5).trim();
+            if (!raw) continue;
+
+            let payload;
+            try {
+              payload = JSON.parse(raw);
+            } catch {
+              continue;
+            }
+            if (payload.error) throw new Error(payload.error);
+            if (payload.model) model = payload.model;
+            if (payload.delta) {
+              text += payload.delta;
+              onDelta(payload.delta, text);
+            }
+          }
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+
+    if (!text.trim()) throw new Error('PROXY_EMPTY');
+    return { text, provider, model };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function streamAI(systemPrompt, userMsg, profile, onDelta, onReset) {
+  const order = ['gemini', 'groq'];
+  let lastErr = null;
+
+  for (const id of order) {
+    const provider = PROVIDERS[id];
+    let received = false;
+    try {
+      setProviderIndicator(provider.name, 'trying');
+      if (onReset) onReset();
+      const result = await streamProvider(id, systemPrompt, userMsg, profile, (delta, all) => {
+        received = true;
+        onDelta(delta, all);
+      });
+      state.lastProvider = id;
+      state.lastModel = result.model || provider.model;
+      setProviderIndicator(provider.name, 'ok');
+      return result;
+    } catch (e) {
+      lastErr = e;
+      // Restarting after partial output would duplicate visible text, so only
+      // fall back when the provider failed before sending anything.
+      if (received || e.message === 'UNAUTHORIZED') throw e;
+      if (e.message === 'RATE_LIMIT') setProviderIndicator(provider.name, 'rate_limit');
+      else if (e.message !== 'NO_KEY') console.warn(`${provider.name} stream failed:`, e.message);
       continue;
     }
   }
@@ -1239,6 +1581,78 @@ function setProviderIndicator(name, status) {
   el.style.textShadow = status === 'ok' ? '0 0 6px rgba(0,255,65,0.5)' : 'none';
 }
 
+function describeAIError(message) {
+  switch (message) {
+    case 'UNAUTHORIZED': return 'Session expired — enter the access code again.';
+    case 'DAILY_BUDGET_EXHAUSTED': return 'This instance reached its daily AI budget. It resets at 00:00 UTC.';
+    case 'RATE_LIMIT': return 'Too many requests. Wait a minute and try again.';
+    case 'TRUNCATED_JSON': return 'The model response was cut off. Try again.';
+    case 'NO_KEY': return 'No provider API key is configured on the server.';
+    default: return /abort/i.test(message) ? 'The request timed out. Try again.' : message;
+  }
+}
+
+// ─── Access gate ─────────────────────────────────────────────
+function showAccessGate(message) {
+  ['inputSection', 'questionsSection', 'outputSection', 'loadingQuestions', 'loadingPrompts'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
+  });
+  show('accessSection');
+  if (message) showError('accessError', message);
+  else hideError('accessError');
+  const input = document.getElementById('accessCode');
+  if (input) input.focus();
+}
+
+async function checkSession() {
+  try {
+    const res = await fetch('/api/session', { headers: { Accept: 'application/json' } });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data.required && !data.authenticated) showAccessGate();
+  } catch {
+    // Offline or old server: leave the app visible and let the first request report.
+  }
+}
+
+async function unlockApp() {
+  const input = document.getElementById('accessCode');
+  const btn = document.getElementById('unlockBtn');
+  const code = input.value.trim();
+  if (!code) {
+    showError('accessError', 'Enter the access code first.');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = '⟳ Unlocking...';
+  hideError('accessError');
+
+  try {
+    const res = await fetch('/api/unlock', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code })
+    });
+    if (res.ok) {
+      input.value = '';
+      hide('accessSection');
+      show('inputSection');
+      document.getElementById('userInput').focus();
+      return;
+    }
+    showError('accessError', res.status === 429
+      ? 'Too many attempts. Wait a few minutes and try again.'
+      : 'That access code was not accepted.');
+  } catch {
+    showError('accessError', 'Could not reach the server. Check your connection and try again.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Unlock';
+  }
+}
+
 function setProviderBadge() {
   const el = document.getElementById('outputProvider');
   if (!el) return;
@@ -1248,7 +1662,7 @@ function setProviderBadge() {
     el.style.display = 'none';
     return;
   }
-  el.textContent = `✓ ${provider.name} · ${provider.model}`;
+  el.textContent = `✓ ${provider.name} · ${state.lastModel || provider.model}`;
   el.style.display = 'inline-flex';
 }
 
@@ -1307,6 +1721,10 @@ Rules:
     show('questionsSection');
   } catch (e) {
     hide('loadingQuestions');
+    if (e.message === 'UNAUTHORIZED') {
+      showAccessGate(describeAIError(e.message));
+      return;
+    }
     state.questions = getFallbackQuestions();
     renderQuestions();
     show('questionsSection');
@@ -1315,10 +1733,10 @@ Rules:
 
 function getFallbackQuestions() {
   return [
-    { id: 'q1', question: 'Who is the primary audience?', type: 'chips', options: ['General public', 'Technical developers', 'Business professionals', 'Students / beginners'] },
-    { id: 'q2', question: 'What tone should the output have?', type: 'chips', options: ['Professional & formal', 'Casual & friendly', 'Technical & precise', 'Creative & engaging'] },
-    { id: 'q3', question: 'What format should the output be?', type: 'chips', options: ['Step-by-step guide', 'Bullet point list', 'Flowing prose', 'Structured report'] },
-    { id: 'q4', question: 'Any specific constraints or requirements?', type: 'text', placeholder: 'e.g. under 500 words, avoid jargon, include examples...' }
+    { id: 'q1', question: 'What exactly should the final output be?', type: 'chips', options: ['Guide or tutorial', 'Code or script', 'Report or analysis', 'Creative copy', 'Plan or strategy'] },
+    { id: 'q2', question: 'Who is the primary audience?', type: 'chips', options: ['General public', 'Technical developers', 'Business professionals', 'Students / beginners'] },
+    { id: 'q3', question: 'How will you judge whether it succeeded?', type: 'text', placeholder: 'e.g. a working demo, 500 words, cited sources, passes review...' },
+    { id: 'q4', question: 'What context or constraints must it respect?', type: 'text', placeholder: 'e.g. budget, deadline, brand voice, must-use data, things to avoid...' }
   ];
 }
 
@@ -1387,44 +1805,29 @@ async function generatePrompts() {
   hide('questionsSection');
   show('loadingPrompts');
   hideError('outputError');
+  resetAllRegenPanels();
 
-  const answersText = Object.entries(state.answers)
-    .map(([k, v]) => {
-      const q = state.questions.find(x => x.id === k);
-      return q && v ? `${q.question} → ${v}` : null;
-    })
-    .filter(Boolean).join('\n');
+  const answersText = formatAnswers(state.questions, state.answers);
 
-  const systemPrompt = `You are a principal prompt engineer updating prompts for current model behavior. Generate 3 optimized master prompts, one each for Claude, ChatGPT, and Gemini, based on the user's idea and answers.
+  const systemPrompt = `You are a principal prompt engineer writing production prompts for the current model families: Claude Opus 5.5 / Sonnet 5.5, ChatGPT on GPT-6.2 Astra / Sol, and Gemini 3.8 Flash. Generate 3 optimized master prompts, one each for Claude, ChatGPT, and Gemini, from the user's idea and answers.
 
 Global rules:
 - Favor concise, outcome-first prompts over bloated process-heavy prompt stacks.
-- Each prompt must define the goal, success criteria, key constraints, available context, and the expected final output.
-- Include a brief blocked-case rule telling the model when to ask clarifying questions instead of guessing.
-- Do not ask the model to reveal hidden chain-of-thought or private reasoning.
-- Keep prompts production-ready and reusable, not chatty.
+- Each prompt must state the goal, intended audience, success criteria, constraints, available context, and the exact final output contract.
+- Include one short rule for when the model should state a reasonable assumption and continue versus stop to ask a clarifying question.
+- Do not ask the model to reveal hidden chain-of-thought or private reasoning; ask for the deliverable, its assumptions, and verification instead.
+- Put the user's concrete task after any long context so the request stays salient.
+- Keep prompts production-ready and reusable, with no meta commentary inside them.
 - Keep each model prompt under 1,800 characters so the JSON object cannot be truncated.
 - Escape all quotes and newlines correctly for JSON strings.
 
-CLAUDE PROMPT RULES:
-- Use consistent XML tags to separate role, objective, context, constraints, process hints, and output format.
-- Keep the structure easy to scan and easy to edit later.
-- Use direct instructions and explicit success criteria.
-- If examples are useful, include a short placeholder section rather than inventing fake examples.
+${MODEL_PLAYBOOK.claude}
 
-CHATGPT PROMPT RULES:
-- Target current GPT-5.5 / ChatGPT behavior.
-- Use an outcome-first structure: role, objective, success criteria, constraints, available context, and final answer contract.
-- Recommend a reasoning effort level: low, medium, or high, with a short note for when that level fits.
-- Prefer decision rules and stopping conditions over rigid step-by-step micromanagement.
-- Include a short validation checklist.
+${MODEL_PLAYBOOK.chatgpt}
 
-GEMINI PROMPT RULES:
-- Use direct, explicit instructions with clearly delimited context.
-- Structure with ## markdown headers and concrete parameters for scope, depth, format, and evidence needs.
-- Put critical instructions at the start and keep the wording precise.
-- Request citations or source-grounding only when the task involves factual claims, research, or external materials.
-- Include multimodal or large-context guidance only when the task would benefit from files, images, code, or source material.
+${MODEL_PLAYBOOK.gemini}
+
+Add 2-3 short insight strings per model explaining the key choices (under 80 characters each).
 
 Return ONLY raw JSON, no markdown, no backticks:
 {"claude":"...","chatgpt":"...","gemini":"...","claude_insights":["x","y"],"chatgpt_insights":["x","y"],"gemini_insights":["x","y"]}`;
@@ -1444,9 +1847,15 @@ Generate 3 concise, production-ready master prompts.`;
     document.getElementById('prompt-chatgpt').textContent = state.prompts.chatgpt;
     document.getElementById('prompt-gemini').textContent  = state.prompts.gemini;
 
-    renderInsights('footer-claude',  result.claude_insights  || []);
-    renderInsights('footer-chatgpt', result.chatgpt_insights || []);
-    renderInsights('footer-gemini',  result.gemini_insights  || []);
+    state.insights = {
+      claude: Array.isArray(result.claude_insights) ? result.claude_insights : [],
+      chatgpt: Array.isArray(result.chatgpt_insights) ? result.chatgpt_insights : [],
+      gemini: Array.isArray(result.gemini_insights) ? result.gemini_insights : []
+    };
+
+    renderInsights('footer-claude',  state.insights.claude);
+    renderInsights('footer-chatgpt', state.insights.chatgpt);
+    renderInsights('footer-gemini',  state.insights.gemini);
 
     setProviderBadge();
 
@@ -1455,8 +1864,12 @@ Generate 3 concise, production-ready master prompts.`;
     switchTab('claude');
   } catch (e) {
     hide('loadingPrompts');
+    if (e.message === 'UNAUTHORIZED') {
+      showAccessGate(describeAIError(e.message));
+      return;
+    }
     show('outputSection');
-    showError('outputError', e.message);
+    showError('outputError', describeAIError(e.message));
   }
 }
 
@@ -1494,6 +1907,47 @@ function buildPromptExportText() {
   });
 
   return lines.join('\n\n').trim() + '\n';
+}
+
+function buildExportPayload(snapshot = state) {
+  const answers = Object.entries(snapshot.answers || {})
+    .map(([id, value]) => {
+      const question = (snapshot.questions || []).find(q => q.id === id);
+      return value ? { question: question ? question.question : id, answer: String(value) } : null;
+    })
+    .filter(Boolean);
+
+  return {
+    app: 'PromptForge',
+    generatedAt: new Date().toISOString(),
+    idea: snapshot.rawInput || '',
+    answers,
+    runtime: snapshot.lastProvider
+      ? { provider: snapshot.lastProvider, model: snapshot.lastModel || '' }
+      : null,
+    prompts: { ...snapshot.prompts },
+    insights: { ...snapshot.insights }
+  };
+}
+
+function exportPromptsJSON() {
+  const payload = buildExportPayload();
+  if (!Object.values(payload.prompts).some(text => String(text || '').trim())) {
+    showError('outputError', 'Generate prompts before exporting.');
+    setTimeout(() => hideError('outputError'), 3000);
+    return;
+  }
+
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  link.href = url;
+  link.download = `promptforge-prompts-${stamp}.json`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 function exportPromptsTxt() {
@@ -1601,6 +2055,195 @@ async function copyPrompt(model) {
   }
 }
 
+// ─── Per-model regeneration with diff preview ────────────────
+const regenActive = { claude: false, chatgpt: false, gemini: false };
+
+function formatAnswers(questions, answers) {
+  return Object.entries(answers || {})
+    .map(([id, value]) => {
+      const question = (questions || []).find(q => q.id === id);
+      return question && value ? `${question.question} → ${value}` : null;
+    })
+    .filter(Boolean)
+    .join('\n');
+}
+
+function cleanPromptText(text) {
+  return stripCodeFences(String(text || '')).trim();
+}
+
+// Line-level LCS diff so the preview shows exactly what changed.
+function diffLines(oldText, newText) {
+  const before = oldText ? String(oldText).split('\n') : [];
+  const after = newText ? String(newText).split('\n') : [];
+  const rows = [];
+  const m = before.length;
+  const n = after.length;
+
+  if (m * n > 250000) {
+    return [
+      ...before.map(text => ({ type: 'del', text })),
+      ...after.map(text => ({ type: 'add', text }))
+    ];
+  }
+
+  const dp = Array.from({ length: m + 1 }, () => new Uint32Array(n + 1));
+  for (let i = m - 1; i >= 0; i -= 1) {
+    for (let j = n - 1; j >= 0; j -= 1) {
+      dp[i][j] = before[i] === after[j]
+        ? dp[i + 1][j + 1] + 1
+        : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+
+  let i = 0;
+  let j = 0;
+  while (i < m && j < n) {
+    if (before[i] === after[j]) {
+      rows.push({ type: 'same', text: before[i] });
+      i += 1;
+      j += 1;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      rows.push({ type: 'del', text: before[i] });
+      i += 1;
+    } else {
+      rows.push({ type: 'add', text: after[j] });
+      j += 1;
+    }
+  }
+  while (i < m) { rows.push({ type: 'del', text: before[i] }); i += 1; }
+  while (j < n) { rows.push({ type: 'add', text: after[j] }); j += 1; }
+  return rows;
+}
+
+function renderDiff(container, oldText, newText) {
+  container.replaceChildren();
+  diffLines(oldText, newText).forEach(row => {
+    const line = document.createElement('div');
+    line.className = `diff-line diff-${row.type}`;
+
+    const marker = document.createElement('span');
+    marker.className = 'diff-marker';
+    marker.textContent = row.type === 'add' ? '+' : row.type === 'del' ? '−' : ' ';
+
+    const text = document.createElement('span');
+    text.textContent = row.text || ' ';
+
+    line.append(marker, text);
+    container.appendChild(line);
+  });
+}
+
+function buildRegenerateSystemPrompt(model) {
+  return `You are a principal prompt engineer writing ONE production prompt for ${MODEL_LABELS[model]}.
+
+Apply this playbook exactly:
+${MODEL_PLAYBOOK[model]}
+
+Rules:
+- State the goal, intended audience, success criteria, constraints, available context, and the exact final output contract.
+- Include one short rule for when the model should state a reasonable assumption and continue versus stop to ask a clarifying question.
+- Never ask the model to reveal hidden chain-of-thought; ask for the deliverable, stated assumptions, and verification instead.
+- Put the concrete task after any long context so the request stays salient.
+- Write a fresh version: do not reuse the wording of any earlier draft unless it is clearly better.
+- Return ONLY the finished prompt text. No JSON, no markdown fences, no preamble, no commentary.
+- Keep it under 1,800 characters.`;
+}
+
+function resetRegenPanel(model) {
+  state.pending[model] = null;
+  const panel = document.getElementById('regen-' + model);
+  const stream = document.getElementById('regen-stream-' + model);
+  const diff = document.getElementById('regen-diff-' + model);
+  const actions = document.getElementById('regen-actions-' + model);
+  if (panel) panel.classList.remove('open');
+  if (stream) { stream.textContent = ''; stream.style.display = 'block'; }
+  if (diff) { diff.replaceChildren(); diff.classList.remove('open'); }
+  if (actions) actions.style.display = 'none';
+}
+
+function resetAllRegenPanels() {
+  ['claude', 'chatgpt', 'gemini'].forEach(resetRegenPanel);
+}
+
+async function regeneratePrompt(model) {
+  if (regenActive[model]) return;
+
+  const btn = document.getElementById('regen-' + model + '-btn');
+  const panel = document.getElementById('regen-' + model);
+  const stream = document.getElementById('regen-stream-' + model);
+  const diff = document.getElementById('regen-diff-' + model);
+  const actions = document.getElementById('regen-actions-' + model);
+  const status = document.getElementById('regen-status-' + model);
+
+  regenActive[model] = true;
+  state.pending[model] = null;
+  hideError('outputError');
+
+  panel.classList.add('open');
+  stream.style.display = 'block';
+  stream.textContent = '';
+  diff.replaceChildren();
+  diff.classList.remove('open');
+  actions.style.display = 'none';
+  status.textContent = 'streaming…';
+  btn.disabled = true;
+  btn.textContent = '⟳ Generating…';
+
+  const answersText = formatAnswers(state.questions, state.answers);
+  const userMsg = `User's idea: "${state.rawInput}"
+${answersText ? `\nClarifying answers:\n${answersText}` : '\nNo additional clarification.'}
+Write the ${MODEL_LABELS[model]} master prompt.`;
+
+  try {
+    const result = await streamAI(
+      buildRegenerateSystemPrompt(model),
+      userMsg,
+      REQUEST_PROFILES.regenerate,
+      (delta, all) => {
+        stream.textContent = all;
+        stream.scrollTop = stream.scrollHeight;
+      },
+      () => { stream.textContent = ''; }
+    );
+
+    const text = cleanPromptText(result.text);
+    if (text.length <= 10) throw new Error('PROXY_EMPTY');
+
+    state.pending[model] = text;
+    stream.style.display = 'none';
+    diff.classList.add('open');
+    renderDiff(diff, state.prompts[model], text);
+    status.textContent = `ready · ${text.length.toLocaleString()} chars`;
+    actions.style.display = 'flex';
+    setProviderBadge();
+  } catch (e) {
+    resetRegenPanel(model);
+    if (e.message === 'UNAUTHORIZED') {
+      showAccessGate(describeAIError(e.message));
+    } else {
+      showError('outputError', `Regeneration failed: ${describeAIError(e.message)}`);
+      setTimeout(() => hideError('outputError'), 4000);
+    }
+  } finally {
+    regenActive[model] = false;
+    btn.disabled = false;
+    btn.textContent = '⟳ Regenerate';
+  }
+}
+
+function acceptRegeneration(model) {
+  const text = state.pending[model];
+  if (!text) return;
+  state.prompts[model] = text;
+  document.getElementById('prompt-' + model).textContent = text;
+  resetRegenPanel(model);
+}
+
+function discardRegeneration(model) {
+  resetRegenPanel(model);
+}
+
 // ─── Refine ───────────────────────────────────────────────────
 async function refinePrompts() {
   const instruction = document.getElementById('refineInput').value.trim();
@@ -1609,6 +2252,7 @@ async function refinePrompts() {
   const btn = document.getElementById('refineBtn');
   btn.disabled = true;
   btn.textContent = '⟳ Refining...';
+  resetAllRegenPanels();
 
   // Show loading state on active prompt card
   ['claude','chatgpt','gemini'].forEach(m => {
@@ -1616,12 +2260,15 @@ async function refinePrompts() {
     if (el) el.style.opacity = '0.4';
   });
 
-  const systemPrompt = `You are an expert prompt editor. Apply the user's refinement instruction to all 3 prompts while preserving each model-specific strategy:
-- Claude keeps XML-delimited sections and explicit success criteria.
-- ChatGPT keeps current GPT-5.5 outcome-first structure, reasoning-effort guidance, stopping conditions, and final output contract.
-- Gemini keeps ## header structure, direct wording, explicit scope/depth/evidence parameters, and source-aware guidance where relevant.
+  const systemPrompt = `You are an expert prompt editor. Apply the user's refinement instruction to all 3 prompts while preserving each model's current strategy:
 
-Optimize for clarity and token efficiency. Remove redundancy instead of expanding unless the refinement explicitly asks for more detail.
+${MODEL_PLAYBOOK.claude}
+
+${MODEL_PLAYBOOK.chatgpt}
+
+${MODEL_PLAYBOOK.gemini}
+
+Optimize for clarity and token efficiency. Remove redundancy instead of expanding unless the refinement explicitly asks for more detail. Preserve each prompt's output contract and success criteria.
 
 Return ONLY a raw JSON object, no markdown, no backticks, no explanation:
 {"claude":"...refined claude prompt...","chatgpt":"...refined chatgpt prompt...","gemini":"...refined gemini prompt..."}
@@ -1659,8 +2306,12 @@ Output rules:
     setProviderBadge();
 
   } catch (e) {
-    showError('outputError', 'Refinement failed: ' + e.message);
-    setTimeout(() => hideError('outputError'), 4000);
+    if (e.message === 'UNAUTHORIZED') {
+      showAccessGate(describeAIError(e.message));
+    } else {
+      showError('outputError', 'Refinement failed: ' + describeAIError(e.message));
+      setTimeout(() => hideError('outputError'), 4000);
+    }
   }
 
   // Restore opacity
@@ -1675,7 +2326,8 @@ Output rules:
 
 // ─── Start over ───────────────────────────────────────────────
 function startOver() {
-  state = { rawInput: '', questions: [], answers: {}, prompts: { claude: '', chatgpt: '', gemini: '' }, activeTab: 'claude', lastProvider: null };
+  state = { rawInput: '', questions: [], answers: {}, prompts: { claude: '', chatgpt: '', gemini: '' }, insights: { claude: [], chatgpt: [], gemini: [] }, pending: { claude: null, chatgpt: null, gemini: null }, activeTab: 'claude', lastProvider: null, lastModel: null };
+  resetAllRegenPanels();
   document.getElementById('userInput').value = '';
   updateCharCount();
   setProviderBadge();
@@ -1684,6 +2336,9 @@ function startOver() {
   show('inputSection');
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
+
+// ─── Init ─────────────────────────────────────────────────────
+checkSession();
 
 </script>
 </body>

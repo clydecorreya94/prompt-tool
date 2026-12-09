@@ -2,6 +2,7 @@
 .env.*
 !.env.example
 node_modules/
+data/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

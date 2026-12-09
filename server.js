@@ -1,12 +1,18 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 const INDEX_PATH = path.join(__dirname, 'promptforge.html');
 const REQUEST_TIMEOUT_MS = 45000;
 const MAX_BODY_BYTES = 48 * 1024;
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const RATE_LIMIT_MAX = 30;
+const UNLOCK_WINDOW_MS = 10 * 60 * 1000;
+const UNLOCK_MAX = 10;
+const SESSION_COOKIE = 'pf_session';
+const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
+const DEFAULT_DAILY_TOKEN_BUDGET = 250000;
 
 // Minimal dependency-free .env loader. Existing environment variables win, so
 // systemd's EnvironmentFile and one-off `KEY=... npm start` overrides still work.
@@ -37,18 +43,29 @@ function loadEnvFile(file = path.join(__dirname, '.env')) {
   }
 }
 
+// Model IDs change faster than deployments do, so each provider can be pinned
+// with an env var (read at request time, after .env is loaded).
 const PROVIDERS = {
   gemini: {
-    model: 'gemini-2.5-flash',
+    model: 'gemini-3.8-flash',
+    modelEnv: 'GEMINI_MODEL',
     keyEnv: 'GEMINI_API_KEY'
   },
   groq: {
     model: 'openai/gpt-oss-120b',
+    modelEnv: 'GROQ_MODEL',
     keyEnv: 'GROQ_API_KEY'
   }
 };
 
+function getProviderModel(provider) {
+  const config = PROVIDERS[provider];
+  if (!config) return '';
+  return String(process.env[config.modelEnv] || '').trim() || config.model;
+}
+
 const rateBuckets = new Map();
+const unlockBuckets = new Map();
 
 function securityHeaders(contentType = 'text/plain; charset=utf-8') {
   return {
@@ -72,13 +89,13 @@ function securityHeaders(contentType = 'text/plain; charset=utf-8') {
   };
 }
 
-function send(res, status, body, contentType) {
-  res.writeHead(status, securityHeaders(contentType));
+function send(res, status, body, contentType, extraHeaders = {}) {
+  res.writeHead(status, { ...securityHeaders(contentType), ...extraHeaders });
   res.end(body);
 }
 
-function sendJSON(res, status, payload) {
-  send(res, status, JSON.stringify(payload), 'application/json; charset=utf-8');
+function sendJSON(res, status, payload, extraHeaders = {}) {
+  send(res, status, JSON.stringify(payload), 'application/json; charset=utf-8', extraHeaders);
 }
 
 function isLoopback(address) {
@@ -114,6 +131,21 @@ function pruneRateBuckets(now) {
   for (const [ip, bucket] of rateBuckets) {
     if (now - bucket.start > RATE_LIMIT_WINDOW_MS) rateBuckets.delete(ip);
   }
+  for (const [ip, bucket] of unlockBuckets) {
+    if (now - bucket.start > UNLOCK_WINDOW_MS) unlockBuckets.delete(ip);
+  }
+}
+
+function checkRateLimit(buckets, key, windowMs, max) {
+  const now = Date.now();
+  const bucket = buckets.get(key) || { start: now, count: 0 };
+  if (now - bucket.start > windowMs) {
+    bucket.start = now;
+    bucket.count = 0;
+  }
+  bucket.count += 1;
+  buckets.set(key, bucket);
+  return bucket.count > max;
 }
 
 function isRateLimited(req) {
@@ -122,16 +154,11 @@ function isRateLimited(req) {
     pruneRateBuckets(now);
     lastRateSweep = now;
   }
+  return checkRateLimit(rateBuckets, getClientIP(req), RATE_LIMIT_WINDOW_MS, RATE_LIMIT_MAX);
+}
 
-  const ip = getClientIP(req);
-  const bucket = rateBuckets.get(ip) || { start: now, count: 0 };
-  if (now - bucket.start > RATE_LIMIT_WINDOW_MS) {
-    bucket.start = now;
-    bucket.count = 0;
-  }
-  bucket.count += 1;
-  rateBuckets.set(ip, bucket);
-  return bucket.count > RATE_LIMIT_MAX;
+function isUnlockRateLimited(req) {
+  return checkRateLimit(unlockBuckets, getClientIP(req), UNLOCK_WINDOW_MS, UNLOCK_MAX);
 }
 
 function isAllowedOrigin(req) {
@@ -155,6 +182,162 @@ function isAllowedOrigin(req) {
   } catch {
     return false;
   }
+}
+
+// ─── Access gate ──────────────────────────────────────────────
+// When ACCESS_CODE is set, /api/ai requires a signed session cookie obtained
+// from /api/unlock. Without it the proxy stays open, matching prior behavior.
+function getAccessCode() {
+  return String(process.env.ACCESS_CODE || '').trim();
+}
+
+function isGateEnabled() {
+  return getAccessCode().length > 0;
+}
+
+function sessionSecret() {
+  if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
+  return crypto.createHmac('sha256', 'promptforge-session-v1').update(getAccessCode()).digest();
+}
+
+function signSession(payload) {
+  return crypto.createHmac('sha256', sessionSecret()).update(payload).digest('base64url');
+}
+
+function createSessionToken(now = Date.now()) {
+  const payload = Buffer.from(JSON.stringify({ exp: now + SESSION_TTL_SECONDS * 1000 })).toString('base64url');
+  return `${payload}.${signSession(payload)}`;
+}
+
+function verifySessionToken(token) {
+  const [payload, signature] = String(token || '').split('.');
+  if (!payload || !signature) return false;
+
+  const expected = Buffer.from(signSession(payload));
+  const provided = Buffer.from(signature);
+  if (expected.length !== provided.length) return false;
+  if (!crypto.timingSafeEqual(expected, provided)) return false;
+
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return Number(data.exp) > Date.now();
+  } catch {
+    return false;
+  }
+}
+
+function parseCookies(header) {
+  const cookies = {};
+  for (const part of String(header || '').split(';')) {
+    const separator = part.indexOf('=');
+    if (separator === -1) continue;
+    cookies[part.slice(0, separator).trim()] = part.slice(separator + 1).trim();
+  }
+  return cookies;
+}
+
+function isAuthenticated(req) {
+  if (!isGateEnabled()) return true;
+  return verifySessionToken(parseCookies(req.headers.cookie)[SESSION_COOKIE]);
+}
+
+function sessionCookie(value, req, maxAge = SESSION_TTL_SECONDS) {
+  const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+  const secure = Boolean(req.socket.encrypted) || forwardedProto === 'https';
+  return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
+}
+
+function safeEqual(a, b) {
+  const left = crypto.createHash('sha256').update(String(a)).digest();
+  const right = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(left, right);
+}
+
+// ─── Daily token budget ───────────────────────────────────────
+// The ledger lives in memory and is mirrored to a JSON file so a restart does
+// not silently hand the instance a fresh budget.
+const USAGE_FILE_DEFAULT = path.join(__dirname, 'data', 'usage.json');
+let usage = { day: utcDay(), tokens: 0 };
+let reservedTokens = 0;
+
+function utcDay(now = Date.now()) {
+  return new Date(now).toISOString().slice(0, 10);
+}
+
+function usageFilePath() {
+  return process.env.USAGE_FILE || USAGE_FILE_DEFAULT;
+}
+
+function getDailyTokenBudget() {
+  const raw = process.env.DAILY_TOKEN_BUDGET;
+  if (raw === undefined || raw === '') return DEFAULT_DAILY_TOKEN_BUDGET;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : DEFAULT_DAILY_TOKEN_BUDGET;
+}
+
+function rollUsageDay(now = Date.now()) {
+  const day = utcDay(now);
+  if (usage.day !== day) {
+    usage = { day, tokens: 0 };
+    reservedTokens = 0;
+  }
+}
+
+function loadUsage() {
+  try {
+    const stored = JSON.parse(fs.readFileSync(usageFilePath(), 'utf8'));
+    const tokens = Number(stored.tokens);
+    if (stored.day === utcDay() && Number.isFinite(tokens) && tokens >= 0) {
+      usage = { day: stored.day, tokens };
+    }
+  } catch {
+    // Missing or unreadable ledger: start from zero for today.
+  }
+}
+
+function saveUsage() {
+  try {
+    const file = usageFilePath();
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const tmp = `${file}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(usage));
+    fs.renameSync(tmp, file);
+  } catch {
+    // A read-only disk must not break generation; the in-memory ledger stands.
+  }
+}
+
+function budgetExhausted(reservation) {
+  const budget = getDailyTokenBudget();
+  if (budget <= 0) return false;
+  rollUsageDay();
+  return usage.tokens + reservedTokens + reservation > budget;
+}
+
+function reserveBudget(tokens) {
+  rollUsageDay();
+  reservedTokens += Math.max(0, Math.floor(tokens));
+}
+
+function releaseBudget(tokens) {
+  reservedTokens = Math.max(0, reservedTokens - Math.max(0, Math.floor(tokens)));
+}
+
+function recordUsage(tokens) {
+  rollUsageDay();
+  usage.tokens += Math.max(0, Math.floor(tokens));
+  saveUsage();
+}
+
+function usageSnapshot() {
+  rollUsageDay();
+  return { day: usage.day, tokens: usage.tokens, reserved: reservedTokens, budget: getDailyTokenBudget() };
+}
+
+function secondsUntilUtcMidnight(now = Date.now()) {
+  const date = new Date(now);
+  const next = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + 1);
+  return Math.max(1, Math.ceil((next - now) / 1000));
 }
 
 function readJSONBody(req) {
@@ -219,7 +402,50 @@ function validateAIRequest(body) {
   if (systemPrompt.length < 10 || userMsg.length < 1) throw new Error('INVALID_PROMPT');
   if (systemPrompt.length > 8000 || userMsg.length > 12000) throw new Error('PROMPT_TOO_LARGE');
 
-  return { provider, systemPrompt, userMsg, profile: sanitizeProfile(body.profile) };
+  return {
+    provider,
+    systemPrompt,
+    userMsg,
+    profile: sanitizeProfile(body.profile),
+    stream: body.stream === true
+  };
+}
+
+// Providers emit server-sent events; forward the decoded JSON objects so the
+// browser never has to depend on a specific vendor wire format.
+async function consumeSSE(response, onData) {
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      buffer = buffer.replace(/\r\n/g, '\n');
+
+      const events = buffer.split('\n\n');
+      buffer = events.pop() || '';
+      for (const event of events) {
+        for (const line of event.split('\n')) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith('data:')) continue;
+          const raw = trimmed.slice(5).trim();
+          if (!raw || raw === '[DONE]') continue;
+          let parsed;
+          try {
+            parsed = JSON.parse(raw);
+          } catch {
+            continue;
+          }
+          onData(parsed);
+        }
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
 }
 
 async function fetchWithTimeout(url, options) {
@@ -242,8 +468,9 @@ async function callGemini({ systemPrompt, userMsg, profile }) {
   };
   if (profile.json) generationConfig.responseMimeType = 'application/json';
 
+  const model = getProviderModel('gemini');
   const res = await fetchWithTimeout(
-    `https://generativelanguage.googleapis.com/v1beta/models/${PROVIDERS.gemini.model}:generateContent`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
     {
       method: 'POST',
       headers: {
@@ -264,15 +491,16 @@ async function callGemini({ systemPrompt, userMsg, profile }) {
   const data = await res.json();
   const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!text) throw new Error('GEMINI_EMPTY');
-  return text;
+  return { text, model, tokens: Number(data.usageMetadata?.totalTokenCount) || 0 };
 }
 
 async function callGroq({ systemPrompt, userMsg, profile }) {
   const key = process.env[PROVIDERS.groq.keyEnv];
   if (!key) throw new Error('NO_KEY');
 
+  const model = getProviderModel('groq');
   const body = {
-    model: PROVIDERS.groq.model,
+    model,
     max_tokens: profile.maxTokens,
     temperature: profile.temperature,
     messages: [
@@ -297,7 +525,89 @@ async function callGroq({ systemPrompt, userMsg, profile }) {
   const data = await res.json();
   const text = data.choices?.[0]?.message?.content;
   if (!text) throw new Error('GROQ_EMPTY');
-  return text;
+  return { text, model, tokens: Number(data.usage?.total_tokens) || 0 };
+}
+
+async function callGeminiStream({ systemPrompt, userMsg, profile, onDelta }) {
+  const key = process.env[PROVIDERS.gemini.keyEnv];
+  if (!key) throw new Error('NO_KEY');
+
+  const generationConfig = {
+    maxOutputTokens: profile.maxTokens,
+    temperature: profile.temperature
+  };
+  if (profile.json) generationConfig.responseMimeType = 'application/json';
+
+  const model = getProviderModel('gemini');
+  const res = await fetchWithTimeout(
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': key
+      },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: 'user', parts: [{ text: userMsg }] }],
+        generationConfig
+      })
+    }
+  );
+
+  if (res.status === 429) throw new Error('RATE_LIMIT');
+  if (!res.ok || !res.body) throw new Error(`GEMINI_${res.status}`);
+
+  let tokens = 0;
+  await consumeSSE(res, chunk => {
+    tokens = Number(chunk.usageMetadata?.totalTokenCount) || tokens;
+    const parts = chunk.candidates?.[0]?.content?.parts || [];
+    for (const part of parts) {
+      if (part.text) onDelta(part.text);
+    }
+  });
+
+  return { model, tokens };
+}
+
+async function callGroqStream({ systemPrompt, userMsg, profile, onDelta }) {
+  const key = process.env[PROVIDERS.groq.keyEnv];
+  if (!key) throw new Error('NO_KEY');
+
+  const model = getProviderModel('groq');
+  const body = {
+    model,
+    max_tokens: profile.maxTokens,
+    temperature: profile.temperature,
+    stream: true,
+    stream_options: { include_usage: true },
+    messages: [
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: userMsg }
+    ]
+  };
+  if (profile.json) body.response_format = { type: 'json_object' };
+
+  const res = await fetchWithTimeout('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${key}`
+    },
+    body: JSON.stringify(body)
+  });
+
+  if (res.status === 429) throw new Error('RATE_LIMIT');
+  if (!res.ok || !res.body) throw new Error(`GROQ_${res.status}`);
+
+  let tokens = 0;
+  await consumeSSE(res, chunk => {
+    tokens = Number(chunk.usage?.total_tokens) || tokens;
+    const delta = chunk.choices?.[0]?.delta?.content;
+    if (delta) onDelta(delta);
+  });
+
+  return { model, tokens };
 }
 
 async function handleAI(req, res) {
@@ -313,26 +623,144 @@ async function handleAI(req, res) {
     sendJSON(res, 403, { error: 'ORIGIN_DENIED' });
     return;
   }
+  if (!isAuthenticated(req)) {
+    sendJSON(res, 401, { error: 'UNAUTHORIZED' });
+    return;
+  }
   if (isRateLimited(req)) {
     sendJSON(res, 429, { error: 'RATE_LIMIT' });
     return;
   }
 
+  let reservation = 0;
+  let streaming = false;
   try {
     const request = validateAIRequest(await readJSONBody(req));
-    const text = request.provider === 'gemini'
+
+    if (budgetExhausted(request.profile.maxTokens)) {
+      sendJSON(res, 429, { error: 'DAILY_BUDGET_EXHAUSTED' }, {
+        'Retry-After': String(secondsUntilUtcMidnight())
+      });
+      return;
+    }
+
+    reservation = request.profile.maxTokens;
+    reserveBudget(reservation);
+
+    if (request.stream) {
+      streaming = true;
+      res.writeHead(200, {
+        ...securityHeaders('text/event-stream; charset=utf-8'),
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no'
+      });
+      const emit = payload => {
+        if (!res.writableEnded) res.write(`data: ${JSON.stringify(payload)}\n\n`);
+      };
+
+      emit({ provider: request.provider, model: getProviderModel(request.provider) });
+      const streamCall = request.provider === 'gemini' ? callGeminiStream : callGroqStream;
+      const result = await streamCall({ ...request, onDelta: delta => emit({ delta }) });
+
+      releaseBudget(reservation);
+      reservation = 0;
+      recordUsage(result.tokens || request.profile.maxTokens);
+
+      emit({ done: true, provider: request.provider, model: result.model });
+      res.end();
+      return;
+    }
+
+    const result = request.provider === 'gemini'
       ? await callGemini(request)
       : await callGroq(request);
-    sendJSON(res, 200, { text });
+
+    releaseBudget(reservation);
+    reservation = 0;
+    recordUsage(result.tokens || request.profile.maxTokens);
+
+    sendJSON(res, 200, { text: result.text, provider: request.provider, model: result.model });
   } catch (error) {
     const code = error.message || 'PROXY_ERROR';
+    if (streaming) {
+      if (!res.writableEnded) {
+        res.write(`data: ${JSON.stringify({ error: code })}\n\n`);
+        res.end();
+      }
+      return;
+    }
     const status = code === 'NO_KEY' ? 503
-      : code === 'RATE_LIMIT' ? 429
+      : code === 'RATE_LIMIT' || code === 'DAILY_BUDGET_EXHAUSTED' ? 429
+      : code === 'UNAUTHORIZED' ? 401
       : code === 'PAYLOAD_TOO_LARGE' || code === 'PROMPT_TOO_LARGE' ? 413
       : code === 'INVALID_JSON' || code === 'INVALID_PROVIDER' || code === 'INVALID_PROMPT' ? 400
       : 502;
     sendJSON(res, status, { error: code });
+  } finally {
+    if (reservation) releaseBudget(reservation);
   }
+}
+
+async function handleUnlock(req, res) {
+  if (req.method !== 'POST') {
+    sendJSON(res, 405, { error: 'METHOD_NOT_ALLOWED' });
+    return;
+  }
+  if (!String(req.headers['content-type'] || '').includes('application/json')) {
+    sendJSON(res, 415, { error: 'JSON_REQUIRED' });
+    return;
+  }
+  if (!isAllowedOrigin(req)) {
+    sendJSON(res, 403, { error: 'ORIGIN_DENIED' });
+    return;
+  }
+  if (!isGateEnabled()) {
+    sendJSON(res, 200, { ok: true, required: false });
+    return;
+  }
+  if (isUnlockRateLimited(req)) {
+    sendJSON(res, 429, { error: 'RATE_LIMIT' });
+    return;
+  }
+
+  try {
+    const body = await readJSONBody(req);
+    if (!safeEqual(String(body.code || ''), getAccessCode())) {
+      sendJSON(res, 401, { error: 'INVALID_CODE' });
+      return;
+    }
+    sendJSON(res, 200, { ok: true, required: true }, {
+      'Set-Cookie': sessionCookie(createSessionToken(), req)
+    });
+  } catch (error) {
+    const code = error.message || 'INVALID_JSON';
+    sendJSON(res, code === 'PAYLOAD_TOO_LARGE' ? 413 : 400, { error: code });
+  }
+}
+
+function handleSession(req, res) {
+  if (req.method !== 'GET') {
+    sendJSON(res, 405, { error: 'METHOD_NOT_ALLOWED' });
+    return;
+  }
+
+  const required = isGateEnabled();
+  const authenticated = isAuthenticated(req);
+  const payload = { required, authenticated };
+  if (!required || authenticated) payload.usage = usageSnapshot();
+  sendJSON(res, 200, payload);
+}
+
+function handleLock(req, res) {
+  if (req.method !== 'POST') {
+    sendJSON(res, 405, { error: 'METHOD_NOT_ALLOWED' });
+    return;
+  }
+  if (!isAllowedOrigin(req)) {
+    sendJSON(res, 403, { error: 'ORIGIN_DENIED' });
+    return;
+  }
+  sendJSON(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie('', req, 0) });
 }
 
 function serveIndex(req, res) {
@@ -360,6 +788,18 @@ function createServer() {
       handleAI(req, res);
       return;
     }
+    if (url.pathname === '/api/unlock') {
+      handleUnlock(req, res);
+      return;
+    }
+    if (url.pathname === '/api/session') {
+      handleSession(req, res);
+      return;
+    }
+    if (url.pathname === '/api/lock') {
+      handleLock(req, res);
+      return;
+    }
     if ((req.method === 'GET' || req.method === 'HEAD') && (url.pathname === '/' || url.pathname === '/index.html' || url.pathname === '/promptforge.html')) {
       serveIndex(req, res);
       return;
@@ -370,6 +810,7 @@ function createServer() {
 
 function startServer() {
   loadEnvFile();
+  loadUsage();
 
   const port = Number(process.env.PORT || 3000);
   const host = process.env.HOST || '127.0.0.1';
@@ -388,15 +829,35 @@ module.exports = {
   createServer,
   startServer,
   loadEnvFile,
+  getProviderModel,
+  PROVIDERS,
+  consumeSSE,
   sanitizeProfile,
   validateAIRequest,
   isAllowedOrigin,
   getClientIP,
   isRateLimited,
+  isUnlockRateLimited,
   pruneRateBuckets,
   readJSONBody,
   rateBuckets,
+  unlockBuckets,
+  isGateEnabled,
+  isAuthenticated,
+  createSessionToken,
+  verifySessionToken,
+  getAccessCode,
+  getDailyTokenBudget,
+  budgetExhausted,
+  reserveBudget,
+  releaseBudget,
+  recordUsage,
+  loadUsage,
+  usageSnapshot,
+  rollUsageDay,
+  secondsUntilUtcMidnight,
   MAX_BODY_BYTES,
   RATE_LIMIT_MAX,
-  RATE_LIMIT_WINDOW_MS
+  RATE_LIMIT_WINDOW_MS,
+  UNLOCK_MAX
 };
